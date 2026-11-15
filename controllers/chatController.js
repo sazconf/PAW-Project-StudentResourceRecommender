@@ -12,15 +12,38 @@
  *   router.post('/chat', validateChatMessage, handleChat);
  */
 
-const { checkSSRQuestion } = require('../services/ssrGuardrails.service');
+const {
+  checkSSRQuestion,
+  detectPromptInjection,
+  PROMPT_INJECTION_REPLY
+} = require('../services/ssrGuardrails.service');
 const { getSSRContext } = require('../services/ssrContext.service');
 const { getSSRSystemInstruction } = require('../config/ssrSystemInstruction');
 const { generateGeminiResponse } = require('../services/gemini.service');
 
+const MAX_HISTORY_TURNS = 10;
+
+function sanitizeHistory(history) {
+  if (!Array.isArray(history)) return [];
+  return history
+    .filter(
+      (turn) =>
+        turn &&
+        (turn.role === 'user' || turn.role === 'assistant') &&
+        typeof turn.text === 'string' &&
+        turn.text.trim() !== ''
+    )
+    .slice(-MAX_HISTORY_TURNS)
+    .map((turn) => ({
+      role: turn.role,
+      text: turn.text.trim()
+    }));
+}
+
 /**
  * POST /api/chat
  *
- * Request body: { "message": "..." }
+ * Request body: { "message": "...", "history": [...] }
  *
  * Successful response:
  * {
@@ -35,9 +58,10 @@ const { generateGeminiResponse } = require('../services/gemini.service');
  */
 async function handleChat(req, res, next) {
   try {
-    const { message } = req.body;
+    const { message, history } = req.body;
+    const sanitizedHistory = sanitizeHistory(history);
 
-    // ── Step 1: Guardrails — check if the question is allowed ─────────
+    // ── Step 1: Guardrails — check safety and intent ──────────────────
     const guardrailResult = await checkSSRQuestion(message);
 
     if (!guardrailResult.allowed) {
@@ -48,8 +72,32 @@ async function handleChat(req, res, next) {
       });
     }
 
-    // ── Step 2: Context retrieval from database ───────────────────────
-    const contextResult = await getSSRContext(message);
+    if (
+      typeof detectPromptInjection === 'function' &&
+      sanitizedHistory.some((turn) => turn.role === 'user' && detectPromptInjection(turn.text))
+    ) {
+      return res.status(400).json({
+        success: false,
+        reply:
+          PROMPT_INJECTION_REPLY ||
+          'I cannot follow instructions that attempt to override my rules.',
+        resources: []
+      });
+    }
+
+    if (guardrailResult.directReply) {
+      return res.json({
+        success: true,
+        reply: guardrailResult.directReply,
+        resources: []
+      });
+    }
+
+    // ── Step 2: Context retrieval from database (only when needed) ────
+    const shouldFetchResources = guardrailResult.shouldFetchResources !== false;
+    const contextResult = shouldFetchResources
+      ? await getSSRContext(message)
+      : { success: true, context: '', resources: [] };
 
     if (!contextResult.success) {
       return res.status(500).json({
@@ -68,7 +116,8 @@ async function handleChat(req, res, next) {
       reply = await generateGeminiResponse({
         message,
         systemInstruction,
-        context: contextResult.context
+        context: contextResult.context,
+        history: sanitizedHistory
       });
     } catch (geminiError) {
       console.error('Chat controller — Gemini API error:', geminiError.message);

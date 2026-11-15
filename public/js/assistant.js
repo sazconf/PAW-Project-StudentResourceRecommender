@@ -9,6 +9,9 @@
 
   if (!form || !input || !sendButton || !messages || !status) return;
 
+  const MAX_HISTORY_TURNS = 10;
+  let conversationHistory = [];
+
   function addMessage(text, type) {
     const message = document.createElement('div');
     message.className = 'assistant-message ' + type;
@@ -117,7 +120,10 @@
       const response = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: message })
+        body: JSON.stringify({
+          message: message,
+          history: conversationHistory
+        })
       });
       let payload;
       try {
@@ -139,6 +145,12 @@
 
       addMessage(payload.reply, 'assistant-message-ai');
       addResources(payload.resources);
+      conversationHistory = conversationHistory
+        .concat([
+          { role: 'user', text: message },
+          { role: 'assistant', text: payload.reply }
+        ])
+        .slice(-MAX_HISTORY_TURNS);
       input.value = '';
       status.hidden = true;
     } catch (error) {

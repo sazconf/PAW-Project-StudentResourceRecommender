@@ -25,12 +25,13 @@ const { createGeminiClient } = require('../config/gemini');
  *                                              (provided by the calling component, e.g. Member 2).
  * @param {string} [params.context]          — Application context such as relevant resources
  *                                              (provided by the calling component, e.g. Member 2).
+ * @param {Array<{role: string, text: string}>} [params.history] — Optional recent conversation turns.
  * @returns {Promise<string>} The generated text response from Gemini.
  *
  * @throws {Error} With descriptive messages for configuration, authentication,
  *                 rate-limit, network, or empty-response issues.
  */
-async function generateGeminiResponse({ message, systemInstruction, context }) {
+async function generateGeminiResponse({ message, systemInstruction, context, history = [] }) {
   // ── 1. Validate input ──────────────────────────────────────────────
   if (!message || typeof message !== 'string' || message.trim() === '') {
     throw new Error('Message is required and must be a non-empty string.');
@@ -60,10 +61,31 @@ async function generateGeminiResponse({ message, systemInstruction, context }) {
 
   const userContent = parts.join('\n');
 
+  const normalizedHistory = Array.isArray(history)
+    ? history
+        .filter(
+          (turn) =>
+            turn &&
+            (turn.role === 'user' || turn.role === 'assistant') &&
+            typeof turn.text === 'string' &&
+            turn.text.trim() !== ''
+        )
+        .slice(-10)
+        .map((turn) => ({
+          role: turn.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: turn.text.trim() }]
+        }))
+    : [];
+
+  const contents =
+    normalizedHistory.length > 0
+      ? [...normalizedHistory, { role: 'user', parts: [{ text: userContent }] }]
+      : userContent;
+
   // ── 4. Build the request configuration ─────────────────────────────
   const requestConfig = {
     model,
-    contents: userContent,
+    contents,
     config: {
       temperature: 0.7,
       topP: 0.9,
