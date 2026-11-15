@@ -259,10 +259,14 @@ async function analyzeResource(input) {
       systemInstruction: getResourceAnalysisSystemInstruction()
     });
   } catch (error) {
-    throw new ResourceAnalysisError(
+    const analysisError = new ResourceAnalysisError(
       'GEMINI_ERROR',
       'Resource analysis is temporarily unavailable. Please try again later.'
     );
+    analysisError.originalType = error.type;
+    analysisError.status = error.status;
+    analysisError.retryAfterMs = error.retryAfterMs;
+    throw analysisError;
   }
 
   return validateAnalysisOutput(parseJsonResponse(response));

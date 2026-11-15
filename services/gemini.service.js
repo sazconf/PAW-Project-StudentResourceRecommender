@@ -139,6 +139,7 @@ function classifyApiError(err) {
     );
     rateError.type = 'RATE_LIMIT_ERROR';
     rateError.status = 429;
+    rateError.retryAfterMs = parseRetryAfterMs(err);
     return rateError;
   }
 
@@ -160,6 +161,21 @@ function classifyApiError(err) {
     networkError.type = 'NETWORK_ERROR';
     networkError.status = 503;
     return networkError;
+  }
+
+  function parseRetryAfterMs(error) {
+    const headers = error && (error.headers || error.response?.headers);
+    let value;
+    if (headers && typeof headers.get === 'function') {
+      value = headers.get('retry-after');
+    } else if (headers) {
+      value = headers['retry-after'] || headers['Retry-After'];
+    }
+    if (!value) return null;
+    const seconds = Number(value);
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.round(seconds * 1000);
+    const timestamp = Date.parse(value);
+    return Number.isNaN(timestamp) ? null : Math.max(0, timestamp - Date.now());
   }
 
   // Model not found or invalid model name

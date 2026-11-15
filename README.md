@@ -109,6 +109,71 @@ GEMINI_MODEL=gemini-3.5-flash-lite
 
 > **Security:** The API key is loaded from environment variables only. It is never hardcoded, logged, or exposed in frontend code. The `.env` file is excluded from Git via `.gitignore`.
 
+## Phase 6B — Resource Import and Bulk Catalogue Actions
+
+The `/manage` catalogue supports administrator-triggered CSV/XLSX imports and
+selection-based permanent deletion. Imports are parsed in memory, limited to
+5 MB and 2,000 data rows, previewed, validated, checked for duplicate titles
+and normalized URLs, and require explicit confirmation before insertion.
+Imported resources always start with `analysis_status = 'none'`; importing never
+calls Gemini. Uploaded files are not stored in the public directory.
+
+The import API is:
+
+- `POST /api/resources/import/preview` — multipart field `file`, optional JSON
+  field `mapping`; validates and returns a preview without database writes.
+- `POST /api/resources/import/confirm` — same fields plus `confirmed=true`;
+  revalidates and inserts valid nonduplicates in one transaction.
+
+Catalogue selection uses `POST /api/resources/selection/count` for filtered
+counts and `POST /api/resources/bulk-delete` for explicitly confirmed,
+parameterized deletion. There is no delete-all endpoint. Phase 6B mocked tests
+can be run with:
+
+```bash
+npm run test:resource-import-6b
+npm run test:resource-bulk-6b
+```
+
+## Phase 6C — Admin-Controlled AI Assessment
+
+AI resource assessment is asynchronous and administrator-triggered only. Apply
+`database/migrations/002_add_assessment_queue.sql` after the existing schema,
+then configure these variables outside source control:
+
+```env
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD_HASH=<bcrypt hash>
+SESSION_SECRET=<long random secret>
+ASSESSMENT_CONCURRENCY=3
+ASSESSMENT_WORKER_POLL_MS=1000
+ASSESSMENT_LOCK_TIMEOUT_MS=300000
+```
+
+Generate a password hash with the installed `bcryptjs` package; never place a
+plaintext password in the repository. Management and assessment endpoints fail
+closed until the administrator variables are configured. The worker starts
+only when `app.js` is launched directly, recovers expired processing jobs, and
+does not call Gemini during CRUD, import, startup, or recommendation requests.
+At most three Gemini requests are active in one application process; 429
+responses use `Retry-After` when supplied or bounded jittered backoff.
+
+The three assessment actions are:
+
+- `POST /api/assessments/queue` with `{ "mode": "all", "confirmed": true }`
+- `POST /api/assessments/queue` with `{ "mode": "unassessed", "confirmed": true }`
+- `POST /api/assessments/queue` with `{ "mode": "selected", "ids": [1], "confirmed": true }`
+
+Monitoring is available at `GET /api/assessments/dashboard`. Failed jobs can
+be retried with `POST /api/assessments/jobs/:jobId/retry`; pending or
+processing jobs can be cancelled with `POST /api/assessments/jobs/cancel`.
+`POST /api/assessments/jobs/cancel-all` pauses the queue, cancels pending jobs,
+and marks processing jobs for cancellation. The pause is persisted until an
+administrator explicitly starts one of the assessment actions again. A Gemini
+request already in progress cannot be interrupted, but its result is discarded
+when cancellation is requested.
+All state-changing requests require the session CSRF token.
+
 ### Running Gemini Tests
 
 **Unit tests** (no API key required, no network needed):
