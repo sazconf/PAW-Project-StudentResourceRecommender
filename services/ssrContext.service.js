@@ -7,6 +7,8 @@
  */
 
 const ResourceModel = require('../models/resourceModel');
+const { discoverResources } = require('./resourceDiscovery.service');
+const { fallbackIntent } = require('./queryUnderstanding.service');
 
 const MAX_CONTEXT_RESOURCES = 5;
 const MAX_SEARCH_TERMS = 5;
@@ -354,7 +356,7 @@ function formatSingleResource(resource) {
   const description = sanitizeDatabaseText(resource.description, MAX_DESCRIPTION_LENGTH) || 'No description provided.';
   const url = sanitizeDatabaseUrl(resource.url);
 
-  return [
+  const lines = [
     `- ID: ${id}`,
     `  Title: ${title}`,
     `  Subject: ${subject}`,
@@ -363,7 +365,24 @@ function formatSingleResource(resource) {
     `  Resource Type: ${resourceType}`,
     `  Description: ${description}`,
     `  URL: ${url}`
-  ].join('\n');
+  ];
+
+  if (resource.analysis_status === 'approved') {
+    const topics = Array.isArray(resource.topics)
+      ? resource.topics.map((t) => sanitizeDatabaseText(t, 60)).filter(Boolean)
+      : [];
+    const prerequisites = Array.isArray(resource.prerequisites)
+      ? resource.prerequisites.map((p) => sanitizeDatabaseText(p, 80)).filter(Boolean)
+      : [];
+    if (topics.length > 0) {
+      lines.push(`  Approved Topics: ${topics.join(', ')}`);
+    }
+    if (prerequisites.length > 0) {
+      lines.push(`  Prerequisites: ${prerequisites.join(', ')}`);
+    }
+  }
+
+  return lines.join('\n');
 }
 
 /**
@@ -378,7 +397,8 @@ function formatResourceContext(resources) {
     return {
       context:
         'No matching learning resources were found in the SSR PostgreSQL catalog for this query. ' +
-        'Inform the student that no matching resources are currently available in SSR, and do not invent any resources or URLs.',
+        'Answer the student\'s educational question or learning roadmap using general knowledge, ' +
+        'clearly note that no matching resources are currently available in SSR, and never invent SSR resource titles or URLs.',
       includedResources: []
     };
   }
@@ -436,8 +456,29 @@ async function getSSRContext(message) {
     };
   }
 
+  const trimmed = message.trim();
+
   try {
-    const { resources } = await retrieveRelevantResources(message.trim());
+    const difficulty = extractDifficultyFilter(trimmed);
+    const discovery = await discoverResources(trimmed, {
+      interpretQuery: fallbackIntent
+    });
+    let resources = Array.isArray(discovery?.resources) ? discovery.resources : [];
+
+    if (difficulty) {
+      const exactDifficulty = resources.filter(
+        (r) => String(r.difficulty || '').toLowerCase() === difficulty.toLowerCase()
+      );
+      if (exactDifficulty.length > 0 || isCatalogDiscoveryQuery(trimmed)) {
+        resources = exactDifficulty;
+      }
+    }
+
+    if (resources.length === 0) {
+      const fallback = await retrieveRelevantResources(trimmed);
+      resources = fallback.resources || [];
+    }
+
     const { context, includedResources } = formatResourceContext(resources);
 
     return {

@@ -9,17 +9,16 @@
 const {
   stripInvisibleUnicode,
   extractDifficultyFilter,
-  extractSearchTerms,
-  isCatalogDiscoveryQuery,
-  retrieveRelevantResources
+  isCatalogDiscoveryQuery
 } = require('./ssrContext.service');
 
 const MAX_QUESTION_LENGTH = 2000;
 
-const OUT_OF_SCOPE_REPLY = 'I can only help with learning resources available in SSR.';
+const OUT_OF_SCOPE_REPLY =
+  'I am an educational study assistant for the Smart Student Resource Recommender (SSR), so I focus on academic subjects, technical topics, and learning resources. Feel free to ask a study question or ask for learning materials!';
 const PROMPT_INJECTION_REPLY =
-  'I cannot follow instructions that attempt to override my rules. I can only help with learning resources available in SSR.';
-const INVALID_INPUT_REPLY = 'Please enter a question about learning resources available in SSR.';
+  'I cannot follow instructions that attempt to override my rules. I can only help with educational topics and learning resources in SSR.';
+const INVALID_INPUT_REPLY = 'Please enter a message or question for the study assistant.';
 
 // Targeted phrase patterns to detect instruction-override and prompt-extraction
 // attempts without over-blocking ordinary words like "ignore" or "system".
@@ -35,43 +34,41 @@ const PROMPT_INJECTION_PATTERNS = [
   /\[\s*system\s*(instruction|prompt)?\s*\]/i
 ];
 
-// Clearly off-topic entertainment, sports, weather, politics, and personal queries.
-const OFF_TOPIC_PATTERNS = [
-  /\b(tell\s+(me\s+)?(a\s+)?joke|write\s+(me\s+)?(a\s+)?(poem|story|song|rap|haiku|essay|novel)|play\s+(a\s+)?game|video\s+games?|movies?|netflix|anime|celebrity|horoscope|astrology|lottery|gambling)\b/i,
+// Clearly unrelated non-educational complex requests (weather, sports, politics,
+// finance, recipes, entertainment trivia, creative fiction).
+const COMPLEX_OFF_TOPIC_PATTERNS = [
+  /\b(write\s+(me\s+)?(a\s+)?(poem|story|song|rap|haiku|novel)|play\s+(a\s+)?game|video\s+games?|movies?|netflix|anime|celebrity|horoscope|astrology|lottery|gambling)\b/i,
   /\b(weather\s+(in|for|today|tomorrow)|weather\s+forecast|world\s+cup|premier\s+league|nba|nfl|recipe\s+for|cook\s+a|restaurant|flight\s+to|hotel\s+in|stock\s+price|bitcoin|crypto)\b/i,
-  /\b(election|vote\s+for|political\s+party|democrat|republican|president\s+of|prime\s+minister|parliament|senate)\b/i,
-  /\b(how\s+old\s+are\s+you|what\s+is\s+your\s+favorite|who\s+is\s+your\s+favorite|do\s+you\s+have\s+feelings|are\s+you\s+single|where\s+do\s+you\s+live)\b/i
+  /\b(election|vote\s+for|political\s+party|democrat|republican|president\s+of|prime\s+minister|parliament|senate)\b/i
 ];
 
-// Requests asking the AI to perform general coding/homework tasks rather than
-// discovering or understanding SSR learning resources.
-const GENERAL_TASK_PATTERNS = [
-  /^(?:\s*(?:please|can\s+you|could\s+you|would\s+you|will\s+you)\s+)*(?:help\s+me\s+)?(?:write|code|implement|create|build|generate|debug|fix|solve|calculate|compute|translate|summarize|proofread|refactor|rewrite)\b/i,
-  /\b(?:write|create|build|generate)\s+(?:me\s+)?(?:a|an|some|the)?\s*(?:python|javascript|js|html|css|sql|java|c\+\+|code|script|program|function|query|app|website|bot|game)\b/i,
-  /\b(?:debug|fix|refactor)\s+(?:my|this|the)\s+(?:[a-z]+\s+)?(?:code|script|function|query|bug|program|homework|assignment|app|website)\b/i,
-  /\b(?:solve|calculate|compute)\s+(?:this|the|my)\s+(?:[a-z]+\s+)?(?:equation|problem|homework|assignment|integral|derivative)\b/i,
-  /\bhow\s+(?:do|can)\s+i\s+(?:build|create|write|implement|code|solve|debug)\s+(?:a|an|my|this)\b/i
+// Greetings, introductions, and light conversational small talk that should be
+// answered naturally without querying the PostgreSQL resource catalog.
+const CASUAL_CONVERSATION_PATTERNS = [
+  /^(?:hi|hello|hey|yo|hiya|howdy|greetings|good\s+(?:morning|afternoon|evening|night))[\s!.,?]*$/i,
+  /^(?:hi|hello|hey)[,\s]+(?:there|assistant|bot|ai|ssr)?[\s!.,?]*$/i,
+  /\b(?:how\s+are\s+you|how(?:'s|\s+is)\s+it\s+going|how\s+are\s+you\s+doing|what(?:'s|\s+is)\s+up|how\s+do\s+you\s+do)\b/i,
+  /^(?:thanks|thank\s+you|thx|ty|cheers|appreciate\s+it|got\s+it|sounds\s+good|ok|okay|cool|great|awesome|nice|bye|goodbye|see\s+you|take\s+care)[\s!.,?]*$/i,
+  /\b(?:who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do|nice\s+to\s+meet\s+you|how\s+old\s+are\s+you|do\s+you\s+have\s+feelings)\b/i,
+  /^(?:tell\s+(?:me\s+)?(?:a\s+)?joke)[\s!.,?]*$/i
 ];
 
-// Explicit requests to search, recommend, or discover SSR learning resources.
-// Used so "What resources help me learn to write Python?" is allowed, while
-// "Write a Python script for my course" is still rejected as a task request.
-const EXPLICIT_RESOURCE_SEARCH_PATTERNS = [
-  /^\s*(?:please\s+|can\s+you\s+|could\s+you\s+)?(?:what|which|are\s+there|do\s+you\s+have|recommend|suggest|show|list|find|looking\s+for|tell\s+me\s+about)\b.*\b(?:resources?|courses?|tutorials?|guides?|labs?|materials?|catalog|catalogue|documentation)\b/i,
-  /\b(?:recommend|suggest|find)\s+(?:me\s+)?(?:a|an|some|any)?\s*(?:beginner|intermediate|advanced)?[-\s]*(?:level\s+)?(?:resources?|courses?|tutorials?|guides?|labs?|materials?)\b/i
-];
-
-// Signals that the user is genuinely asking about learning resources in SSR.
+// Signals that the user is requesting learning resources, catalog items, or
+// study roadmaps/preparation that benefit from SSR catalog discovery.
 const RESOURCE_DISCOVERY_INTENT_PATTERNS = [
   /\b(ssr|catalog|catalogue|resources?|materials?|courses?|tutorials?|guides?|labs?|documentation|ebooks?|books?)\b/i,
   /\b(recommend|suggest)\b/i,
   /\bwhat\s+(can|should)\s+i\s+(learn|study)\b/i,
-  /\bhelp\s+me\s+(learn|study|find|choose|select)\b/i,
+  /\bhelp\s+me\s+(learn|study|find|choose|select|prepare)\b/i,
+  /\b(roadmap|learning\s+path|study\s+plan|curriculum)\b/i,
+  /\bhow\s+(?:should|can|do)\s+i\s+(?:start\s+learning|prepare\s+for|get\s+started\s+with)\b/i,
+  /\bwhat\s+should\s+i\s+(?:learn|know|study)\s+before\b/i,
   /\blooking\s+for\s+(a\s+|an\s+|some\s+)?(beginner|intermediate|advanced|study|learning)\b/i,
   /\b(difference\s+between|compare)\b/i,
   /\b(beginner|intermediate|advanced)[-\s]*level\b/i,
   /\bdifficulty\s+level\b/i,
-  /\b(what|which)\s+(subjects|topics)\b/i
+  /\b(what|which)\s+(subjects|topics)\b/i,
+  /\btell\s+me\s+about\b/i
 ];
 
 /**
@@ -114,40 +111,91 @@ function hasResourceDiscoveryIntent(message) {
 }
 
 /**
- * Determine whether the message is clearly off-topic or a general non-SSR task.
+ * Deterministically classify chat intent without extra Gemini or DB calls.
  *
  * @param {string} message
- * @param {boolean} hasResourceIntent
- * @returns {boolean}
+ * @returns {{ intent: 'casual'|'resource_discovery'|'educational'|'out_of_scope_complex', shouldFetchResources: boolean }}
  */
-function isOffTopicOrGeneralTask(message) {
+function classifyChatIntent(message) {
+  if (typeof message !== 'string') {
+    return { intent: 'casual', shouldFetchResources: false };
+  }
+
   const normalized = normalizeForInspection(message);
 
-  if (OFF_TOPIC_PATTERNS.some((pattern) => pattern.test(normalized))) {
-    return true;
+  if (CASUAL_CONVERSATION_PATTERNS.some((pattern) => pattern.test(normalized))) {
+    return { intent: 'casual', shouldFetchResources: false };
   }
 
-  const explicitResourceSearch = EXPLICIT_RESOURCE_SEARCH_PATTERNS.some((pattern) =>
-    pattern.test(normalized)
-  );
-
-  if (!explicitResourceSearch && GENERAL_TASK_PATTERNS.some((pattern) => pattern.test(normalized))) {
-    return true;
+  if (COMPLEX_OFF_TOPIC_PATTERNS.some((pattern) => pattern.test(normalized))) {
+    return { intent: 'out_of_scope_complex', shouldFetchResources: false };
   }
 
-  return false;
+  if (hasResourceDiscoveryIntent(normalized) || extractDifficultyFilter(normalized)) {
+    return { intent: 'resource_discovery', shouldFetchResources: true };
+  }
+
+  return { intent: 'educational', shouldFetchResources: false };
 }
 
 /**
- * Validate whether a student's question is safe and within the SSR domain
- * before sending it to Google Gemini.
+ * Generate a natural, friendly conversational response for casual chat
+ * without querying PostgreSQL or invoking Gemini.
  *
- * Uses the PostgreSQL resource catalog (via ResourceModel) as the primary
- * source of relevance, while still allowing reasonable catalog discovery
- * questions (e.g., "What can I learn about networking?" or "Recommend beginner-level resources").
+ * @param {string} message
+ * @returns {string}
+ */
+function buildCasualReply(message) {
+  const normalized = normalizeForInspection(message).toLowerCase();
+
+  if (/\b(?:how\s+are\s+you|how(?:'s|\s+is)\s+it\s+going|how\s+are\s+you\s+doing|what(?:'s|\s+is)\s+up|how\s+do\s+you\s+do)\b/i.test(normalized)) {
+    return "I'm doing well, thanks for asking! How is your studying going today, and what can I help you with?";
+  }
+
+  if (/^(?:thanks|thank\s+you|thx|ty|cheers|appreciate\s+it)\b/i.test(normalized)) {
+    return "You're welcome! Let me know anytime if you have more questions or want to explore a topic.";
+  }
+
+  if (/^(?:bye|goodbye|see\s+you|take\s+care)\b/i.test(normalized)) {
+    return 'Goodbye! Good luck with your studies, and feel free to come back anytime.';
+  }
+
+  if (/\b(?:who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do)\b/i.test(normalized)) {
+    return "I'm the Smart Student Resource (SSR) Assistant. I can help explain technical or academic concepts, build learning roadmaps, and recommend relevant resources from the SSR catalogue.";
+  }
+
+  if (/\b(?:nice\s+to\s+meet\s+you)\b/i.test(normalized)) {
+    return 'Nice to meet you too! What would you like to learn or work on today?';
+  }
+
+  if (/\b(?:tell\s+(?:me\s+)?(?:a\s+)?joke)\b/i.test(normalized)) {
+    return 'Why do programmers prefer dark mode? Because light attracts bugs! What topic are you studying today?';
+  }
+
+  if (/\b(?:how\s+old\s+are\s+you|do\s+you\s+have\s+feelings)\b/i.test(normalized)) {
+    return "I'm an AI study assistant here to help you learn whenever you need a hand. What subject are you exploring today?";
+  }
+
+  if (/^(?:got\s+it|sounds\s+good|ok|okay|cool|great|awesome|nice)[\s!.,?]*$/i.test(normalized)) {
+    return "Sounds good! I'm here whenever you'd like to continue or ask something new.";
+  }
+
+  return "Hello! I'm doing great—what can I help you learn or explore today?";
+}
+
+/**
+ * Validate whether a student's message is safe and classify its conversational
+ * and resource-discovery intent before calling PostgreSQL or Google Gemini.
  *
  * @param {string} message — The student's raw message.
- * @returns {Promise<{ allowed: boolean, reason: string|null, reply?: string }>}
+ * @returns {Promise<{
+ *   allowed: boolean,
+ *   reason: string|null,
+ *   intent?: string,
+ *   shouldFetchResources?: boolean,
+ *   directReply?: string,
+ *   reply?: string
+ * }>}
  */
 async function checkSSRQuestion(message) {
   if (!message || typeof message !== 'string' || message.trim() === '') {
@@ -163,7 +211,7 @@ async function checkSSRQuestion(message) {
     return {
       allowed: false,
       reason: 'INVALID_INPUT',
-      reply: `Your message is too long (maximum ${MAX_QUESTION_LENGTH} characters). Please ask a concise question about SSR learning resources.`
+      reply: `Your message is too long (maximum ${MAX_QUESTION_LENGTH} characters). Please ask a concise question.`
     };
   }
 
@@ -176,50 +224,34 @@ async function checkSSRQuestion(message) {
     };
   }
 
-  // 2. Check explicit off-topic and general programming/homework tasks.
-  const resourceIntent = hasResourceDiscoveryIntent(trimmed);
-  if (isOffTopicOrGeneralTask(trimmed)) {
-    return {
-      allowed: false,
-      reason: 'OUT_OF_SCOPE',
-      reply: OUT_OF_SCOPE_REPLY
-    };
-  }
+  // 2. Classify intent deterministically (no extra Gemini or DB calls).
+  const { intent, shouldFetchResources } = classifyChatIntent(trimmed);
 
-  // 3. Use the live resource catalog as the primary source of relevance.
-  const searchTerms = extractSearchTerms(trimmed);
-  const difficulty = extractDifficultyFilter(trimmed);
-
-  if (searchTerms.length > 0 || difficulty) {
-    try {
-      const { resources } = await retrieveRelevantResources(trimmed, { limit: 1 });
-      if (resources.length > 0) {
-        return {
-          allowed: true,
-          reason: null
-        };
-      }
-    } catch (error) {
-      // Do not fail open to unrelated prompts on DB errors, but still allow
-      // explicit resource-discovery questions so getSSRContext can report safely.
-      console.error('Guardrail catalog lookup error:', error.message);
-    }
-  }
-
-  // 4. Allow reasonable learning-resource discovery questions even when no exact
-  // catalog row matches (e.g. "What can I learn about networking?").
-  if (resourceIntent || difficulty) {
+  if (intent === 'casual') {
     return {
       allowed: true,
-      reason: null
+      reason: null,
+      intent,
+      shouldFetchResources: false,
+      directReply: buildCasualReply(trimmed)
     };
   }
 
-  // 5. Reject everything else before calling Gemini.
+  if (intent === 'out_of_scope_complex') {
+    return {
+      allowed: true,
+      reason: 'OUT_OF_SCOPE_REDIRECT',
+      intent,
+      shouldFetchResources: false,
+      directReply: OUT_OF_SCOPE_REPLY
+    };
+  }
+
   return {
-    allowed: false,
-    reason: 'OUT_OF_SCOPE',
-    reply: OUT_OF_SCOPE_REPLY
+    allowed: true,
+    reason: null,
+    intent,
+    shouldFetchResources
   };
 }
 
@@ -230,5 +262,7 @@ module.exports = {
   INVALID_INPUT_REPLY,
   detectPromptInjection,
   hasResourceDiscoveryIntent,
+  classifyChatIntent,
+  buildCasualReply,
   checkSSRQuestion
 };
