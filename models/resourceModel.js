@@ -92,11 +92,17 @@ class ResourceModel {
     difficulty,
     resource_type,
     description = '',
-    url
+    url,
+    analysisMetadata = null
   }) {
     const sql = `
-      INSERT INTO resources (title, subject, keyword, difficulty, resource_type, description, url)
-      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      INSERT INTO resources (
+        title, subject, keyword, difficulty, resource_type, description, url,
+        topics, prerequisites, difficulty_reason, analysis_confidence,
+        analysis_status, analysis_timestamp
+      )
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::varchar,
+        CASE WHEN $12::varchar = 'approved' THEN CURRENT_TIMESTAMP ELSE NULL END)
       RETURNING *
     `;
     const values = [
@@ -106,7 +112,12 @@ class ResourceModel {
       difficulty.trim(),
       resource_type.trim(),
       (description || '').trim(),
-      url.trim()
+      url.trim(),
+      analysisMetadata ? analysisMetadata.topics : [],
+      analysisMetadata ? analysisMetadata.prerequisites : [],
+      analysisMetadata ? analysisMetadata.difficulty_reason : null,
+      analysisMetadata ? analysisMetadata.confidence : null,
+      analysisMetadata ? 'approved' : 'none'
     ];
 
     const result = await query(sql, values);
@@ -121,7 +132,16 @@ class ResourceModel {
    */
   static async update(
     id,
-    { title, subject, keyword, difficulty, resource_type, description = '', url }
+    {
+      title,
+      subject,
+      keyword,
+      difficulty,
+      resource_type,
+      description = '',
+      url,
+      analysisMetadata = null
+    }
   ) {
     const sql = `
       UPDATE resources
@@ -131,8 +151,17 @@ class ResourceModel {
           difficulty = $4,
           resource_type = $5,
           description = $6,
-          url = $7
-      WHERE id = $8
+          url = $7,
+          topics = COALESCE($8, topics),
+          prerequisites = COALESCE($9, prerequisites),
+          difficulty_reason = COALESCE($10, difficulty_reason),
+          analysis_confidence = COALESCE($11, analysis_confidence),
+          analysis_status = COALESCE($12::varchar, analysis_status),
+          analysis_timestamp = CASE
+            WHEN $12::varchar = 'approved' THEN CURRENT_TIMESTAMP
+            ELSE analysis_timestamp
+          END
+      WHERE id = $13
       RETURNING *
     `;
     const values = [
@@ -143,6 +172,11 @@ class ResourceModel {
       resource_type.trim(),
       (description || '').trim(),
       url.trim(),
+      analysisMetadata ? analysisMetadata.topics : null,
+      analysisMetadata ? analysisMetadata.prerequisites : null,
+      analysisMetadata ? analysisMetadata.difficulty_reason : null,
+      analysisMetadata ? analysisMetadata.confidence : null,
+      analysisMetadata ? 'approved' : null,
       id
     ];
 

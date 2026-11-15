@@ -1,0 +1,184 @@
+[
+  {
+    "id": "beginner-algebra",
+    "query": "I want to learn algebra from zero.",
+    "expectedIntent": {
+      "subject": "Mathematics",
+      "topics": ["algebra", "equations", "variables"],
+      "keywords": ["algebra", "equations", "variables"],
+      "difficulty": "Beginner",
+      "learning_goal": "Build foundational algebra knowledge"
+    },
+    "expectedRelevantIds": [1],
+    "unexpectedResourceIds": [4, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "beginner-web-layout",
+    "query": "I am new to HTML and CSS and want to make responsive layouts.",
+    "expectedIntent": {
+      "subject": "Web Development",
+      "topics": ["semantic HTML", "responsive CSS", "Flexbox", "Grid"],
+      "keywords": ["html", "css", "responsive design"],
+      "difficulty": "Beginner",
+      "learning_goal": "Learn responsive web layout fundamentals"
+    },
+    "expectedRelevantIds": [2],
+    "unexpectedResourceIds": [8, 4],
+    "expectedNoResults": false
+  },
+  {
+    "id": "intermediate-javascript",
+    "query": "I know basic JavaScript and want practice with arrays and debugging.",
+    "expectedIntent": {
+      "subject": "Programming",
+      "topics": ["JavaScript", "arrays", "debugging"],
+      "keywords": ["javascript", "arrays", "debugging"],
+      "difficulty": "Intermediate",
+      "learning_goal": "Practice intermediate JavaScript problem solving"
+    },
+    "expectedRelevantIds": [3],
+    "unexpectedResourceIds": [1, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "advanced-algorithms",
+    "query": "I want an advanced resource on graphs, trees, and algorithm complexity.",
+    "expectedIntent": {
+      "subject": "Computer Science",
+      "topics": ["graphs", "trees", "algorithms", "complexity"],
+      "keywords": ["data structures", "graphs", "algorithms"],
+      "difficulty": "Advanced",
+      "learning_goal": "Study advanced data structures and algorithms"
+    },
+    "expectedRelevantIds": [4],
+    "unexpectedResourceIds": [1, 2],
+    "expectedNoResults": false
+  },
+  {
+    "id": "python-prerequisite",
+    "query": "I already know basic Python and want to learn Pandas data cleaning.",
+    "expectedIntent": {
+      "subject": "Programming",
+      "topics": ["Pandas", "dataframes", "data cleaning"],
+      "keywords": ["python", "pandas", "data analysis"],
+      "difficulty": "Intermediate",
+      "learning_goal": "Use Python for data analysis"
+    },
+    "expectedRelevantIds": [6],
+    "unexpectedResourceIds": [3, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "advanced-postgresql",
+    "query": "I know basic SQL and want advanced PostgreSQL queries and normalization.",
+    "expectedIntent": {
+      "subject": "Computer Science",
+      "topics": ["PostgreSQL", "SQL queries", "schema normalization"],
+      "keywords": ["sql", "postgresql", "normalization"],
+      "difficulty": "Advanced",
+      "learning_goal": "Improve database design and PostgreSQL query skills"
+    },
+    "expectedRelevantIds": [7],
+    "unexpectedResourceIds": [1, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "beginner-git",
+    "query": "Teach me Git branching and GitHub pull requests as a beginner.",
+    "expectedIntent": {
+      "subject": "Web Development",
+      "topics": ["Git", "branching", "pull requests"],
+      "keywords": ["git", "github", "version control"],
+      "difficulty": "Beginner",
+      "learning_goal": "Learn collaborative version control"
+    },
+    "expectedRelevantIds": [9],
+    "unexpectedResourceIds": [2, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "academic-writing",
+    "query": "I need an intermediate resource for university research writing and citations.",
+    "expectedIntent": {
+      "subject": "Academic Skills",
+      "topics": ["academic writing", "research", "citation"],
+      "keywords": ["essays", "citation", "research"],
+      "difficulty": "Intermediate",
+      "learning_goal": "Improve academic research writing"
+    },
+    "expectedRelevantIds": [5],
+    "unexpectedResourceIds": [1, 9],
+    "expectedNoResults": false
+  },
+  {
+    "id": "calculus",
+    "query": "I want an advanced mathematics resource for derivatives and integrals.",
+    "expectedIntent": {
+      "subject": "Mathematics",
+      "topics": ["calculus", "derivatives", "integrals"],
+      "keywords": ["calculus", "limits", "differential equations"],
+      "difficulty": "Advanced",
+      "learning_goal": "Study advanced calculus"
+    },
+    "expectedRelevantIds": [8],
+    "unexpectedResourceIds": [1, 4],
+    "expectedNoResults": false
+  },
+  {
+    "id": "study-skills",
+    "query": "I want broad help with studying more effectively for exams.",
+    "expectedIntent": {
+      "subject": "Academic Skills",
+      "topics": ["study techniques", "time management", "exam preparation"],
+      "keywords": ["active recall", "spaced repetition", "pomodoro"],
+      "difficulty": "Unknown",
+      "learning_goal": "Improve study and exam preparation habits"
+    },
+    "expectedRelevantIds": [10],
+    "unexpectedResourceIds": [4, 8],
+    "expectedNoResults": false
+  },
+  {
+    "id": "broad-programming",
+    "query": "What programming resources can help me improve?",
+    "expectedIntent": {
+      "subject": "Programming",
+      "topics": ["programming"],
+      "keywords": ["programming", "coding"],
+      "difficulty": "Unknown",
+      "learning_goal": "Improve general programming skills"
+    },
+    "expectedRelevantIds": [3, 6],
+    "unexpectedResourceIds": [1, 8, 10],
+    "expectedNoResults": false
+  },
+  {
+    "id": "math-prerequisite",
+    "query": "I know basic algebra and want to learn advanced calculus.",
+    "expectedIntent": {
+      "subject": "Mathematics",
+      "topics": ["calculus", "derivatives", "integrals"],
+      "keywords": ["calculus", "limits", "differential equations"],
+      "difficulty": "Advanced",
+      "learning_goal": "Learn calculus after algebra"
+    },
+    "expectedRelevantIds": [8],
+    "unexpectedResourceIds": [1, 4],
+    "expectedNoResults": false
+  },
+  {
+    "id": "no-match-quantum",
+    "query": "I want to learn quantum astrophysics and cosmology.",
+    "expectedIntent": {
+      "subject": "Physics",
+      "topics": ["quantum astrophysics", "cosmology"],
+      "keywords": ["quantum", "astrophysics", "cosmology"],
+      "difficulty": "Unknown",
+      "learning_goal": "Learn quantum astrophysics and cosmology"
+    },
+    "expectedRelevantIds": [],
+    "unexpectedResourceIds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+    "expectedNoResults": true
+  }
+]

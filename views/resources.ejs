@@ -3,6 +3,27 @@
   <header class="page-header">
     <div><span class="eyebrow">RESOURCE LIBRARY</span><h1>Find Learning Resources</h1><p>Get personalized learning resources based on your subject, keyword and difficulty level.</p></div>
   </header>
+  <section class="soft-card natural-discovery-card" aria-labelledby="naturalDiscoveryHeading">
+    <div class="discovery-heading">
+      <div>
+        <span class="eyebrow">INTELLIGENT DISCOVERY</span>
+        <h2 id="naturalDiscoveryHeading">Describe what you want to learn</h2>
+        <p class="section-subtitle mb-0">Use a learning goal such as “I want to learn computer networking from zero.”</p>
+      </div>
+    </div>
+    <form id="naturalSearchForm" class="mt-3">
+      <label class="form-label" for="naturalSearchQuery">Learning goal or question</label>
+      <div class="input-group">
+        <input class="form-control" id="naturalSearchQuery" type="search" maxlength="500" placeholder="e.g. I want to learn SQL basics for data analysis" autocomplete="off">
+        <button class="btn btn-primary" id="naturalSearchButton" type="submit">
+          <span class="spinner-border spinner-border-sm me-1 d-none" id="naturalSearchSpinner" aria-hidden="true"></span>
+          <span id="naturalSearchButtonText"><i class="bi bi-stars me-1" aria-hidden="true"></i>Find with AI</span>
+        </button>
+      </div>
+      <div id="naturalSearchStatus" class="form-text" role="status" aria-live="polite">Results are grounded in the approved PostgreSQL resource catalogue.</div>
+      <div id="naturalSearchError" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+    </form>
+  </section>
   <section class="soft-card filters-card" aria-label="Resource search filters">
     <form id="resourceFilterForm" class="resource-search-form" action="/resources" method="get">
       <div class="row g-3 align-items-end">

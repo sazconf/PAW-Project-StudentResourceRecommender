@@ -2,6 +2,13 @@
   'use strict';
 
   const form = document.getElementById('resourceFilterForm');
+  const naturalSearchForm = document.getElementById('naturalSearchForm');
+  const naturalSearchQuery = document.getElementById('naturalSearchQuery');
+  const naturalSearchButton = document.getElementById('naturalSearchButton');
+  const naturalSearchSpinner = document.getElementById('naturalSearchSpinner');
+  const naturalSearchButtonText = document.getElementById('naturalSearchButtonText');
+  const naturalSearchStatus = document.getElementById('naturalSearchStatus');
+  const naturalSearchError = document.getElementById('naturalSearchError');
   const subject = document.getElementById('resourceSubject');
   const keyword = document.getElementById('resourceKeyword');
   const difficulty = document.getElementById('resourceDifficulty');
@@ -12,6 +19,8 @@
   const error = document.getElementById('resourceError');
   let allResources = [];
   let resourcesReady;
+  let discoveryMode = false;
+  let naturalSearchInProgress = false;
 
   const params = new URLSearchParams(window.location.search);
   subject.value = params.get('subject') || '';
@@ -23,6 +32,17 @@
     if (!query) return 0;
     const text = `${resource.title || ''} ${resource.description || ''} ${resource.subject || ''} ${resource.keyword || ''}`.toLowerCase();
     return text.includes(query) ? 1 : 0;
+  }
+
+  function safeExternalUrl(value) {
+    try {
+      const parsed = new URL(String(value || ''));
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:'
+        ? parsed.href
+        : '';
+    } catch (urlError) {
+      return '';
+    }
   }
 
   function renderResources() {
@@ -46,13 +66,16 @@
         if (orderA !== orderB) return orderA - orderB;
         return (a.title || '').localeCompare(b.title || '');
       }
+      if (discoveryMode) return (b.relevanceScore || 0) - (a.relevanceScore || 0);
       return relevance(b) - relevance(a);
     });
 
     count.textContent = `${filtered.length} resource${filtered.length === 1 ? '' : 's'} found`;
     if (!filtered.length) {
       results.innerHTML =
-        '<div class="state-card"><i class="bi bi-search empty-icon"></i><h2>No matching resources</h2><p>Try a different subject, keyword, or difficulty level.</p></div>';
+        discoveryMode
+          ? '<div class="state-card"><i class="bi bi-stars empty-icon"></i><h2>No relevant resources found</h2><p>No matching resource was found in the approved PostgreSQL catalogue. Try describing your goal another way.</p></div>'
+          : '<div class="state-card"><i class="bi bi-search empty-icon"></i><h2>No matching resources</h2><p>Try a different subject, keyword, or difficulty level.</p></div>';
       return;
     }
 
@@ -63,6 +86,21 @@
           (/video|tutorial/i.test(resource.title) ? 'Video Tutorial' : 'Article / Guide');
         const isVideo = /video|tutorial/i.test(type) || /video|tutorial/i.test(resource.title);
         const score = relevance(resource);
+        const topics = Array.isArray(resource.topics)
+          ? resource.topics.slice(0, 5).filter(Boolean)
+          : [];
+        const resourceUrl = safeExternalUrl(resource.url);
+        const topicMarkup = topics.length
+          ? `<div class="resource-topics">${topics.map((topic) => `<span class="history-tag">${escapeHtml(topic)}</span>`).join('')}</div>`
+          : '';
+        const explanationMarkup = resource.recommendationReason
+          ? `<div class="recommendation-explanation"><i class="bi bi-lightbulb me-1" aria-hidden="true"></i>${escapeHtml(resource.recommendationReason)}</div>`
+          : '';
+        const linkMarkup = resourceUrl
+          ? `<a class="btn btn-outline-success btn-sm" href="${escapeAttribute(resourceUrl)}" target="_blank" rel="noopener noreferrer">
+            <i class="bi bi-box-arrow-up-right me-1"></i>Open Resource
+          </a>`
+          : '<span class="text-muted small">Link unavailable</span>';
 
         return `<article class="resource-card">
         <div class="resource-thumb ${isVideo ? 'video' : ''}">
@@ -76,12 +114,12 @@
             <span class="meta-badge difficulty">${escapeHtml(resource.difficulty)}</span>
           </div>
           <p>${escapeHtml(resource.description || 'No description available.')}</p>
+            ${topicMarkup}
+            ${explanationMarkup}
         </div>
         <div class="resource-action">
-          ${score ? `<div class="relevance"><i class="bi bi-check-circle me-1"></i>Relevant to search</div>` : ''}
-          <a class="btn btn-outline-success btn-sm" href="${escapeAttribute(resource.url)}" target="_blank" rel="noopener noreferrer">
-            <i class="bi bi-box-arrow-up-right me-1"></i>Open Resource
-          </a>
+            ${score || resource.relevanceScore ? `<div class="relevance"><i class="bi bi-check-circle me-1"></i>${resource.relevanceScore ? `${escapeHtml(resource.relevanceScore)}% match` : 'Relevant to search'}</div>` : ''}
+            ${linkMarkup}
         </div>
       </article>`;
       })
@@ -98,6 +136,7 @@
   }
 
   async function loadResources() {
+    discoveryMode = false;
     loading.hidden = false;
     error.hidden = true;
     try {
@@ -111,6 +150,58 @@
       count.textContent = 'Resources unavailable';
     } finally {
       loading.hidden = true;
+    }
+  }
+
+  async function runNaturalSearch(query) {
+    if (naturalSearchInProgress) return;
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) {
+      naturalSearchError.textContent = 'Enter a learning goal or question first.';
+      naturalSearchError.hidden = false;
+      return;
+    }
+
+    naturalSearchInProgress = true;
+    naturalSearchButton.disabled = true;
+    naturalSearchSpinner.classList.remove('d-none');
+    naturalSearchButtonText.textContent = 'Finding resources...';
+    naturalSearchError.hidden = true;
+    naturalSearchStatus.textContent = 'Interpreting your learning goal and searching approved resources...';
+
+    try {
+      const response = await fetch('/api/recommendations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: trimmedQuery })
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(payload.message || 'The intelligent search request failed.');
+      }
+      if (!payload || payload.status !== 'ok' || !Array.isArray(payload.resources)) {
+        throw new Error('The search service returned an unexpected response.');
+      }
+
+      discoveryMode = true;
+      allResources = payload.resources;
+      subject.value = '';
+      keyword.value = '';
+      difficulty.value = '';
+      const sourceLabel = payload.intent && payload.intent.source === 'fallback'
+        ? 'Basic keyword matching was used because AI interpretation was unavailable.'
+        : 'AI interpreted your goal and matched it against approved catalogue data.';
+      naturalSearchStatus.textContent = `${sourceLabel} ${payload.resources.length} result${payload.resources.length === 1 ? '' : 's'} found.`;
+      renderResources();
+    } catch (searchError) {
+      naturalSearchError.textContent = searchError.message || 'Could not search resources. Please try again.';
+      naturalSearchError.hidden = false;
+      naturalSearchStatus.textContent = 'Search was not completed.';
+    } finally {
+      naturalSearchInProgress = false;
+      naturalSearchButton.disabled = false;
+      naturalSearchSpinner.classList.add('d-none');
+      naturalSearchButtonText.textContent = 'Find with AI';
     }
   }
 
@@ -169,7 +260,13 @@
     const nextParams = new URLSearchParams(new FormData(form));
     saveSearchToHistory();
     window.history.replaceState({}, '', `/resources?${nextParams.toString()}`);
+    await loadResources();
     renderResources();
+  });
+
+  naturalSearchForm.addEventListener('submit', function (event) {
+    event.preventDefault();
+    runNaturalSearch(naturalSearchQuery.value);
   });
 
   sort.addEventListener('change', renderResources);

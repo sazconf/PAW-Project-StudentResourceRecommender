@@ -15,6 +15,16 @@ CREATE TABLE resources (
   resource_type VARCHAR(50) NOT NULL,
   description TEXT,
   url TEXT NOT NULL,
+  topics TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  prerequisites TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[],
+  difficulty_reason TEXT,
+  analysis_confidence NUMERIC(3,2),
+  analysis_status VARCHAR(20) NOT NULL DEFAULT 'none',
+  analysis_timestamp TIMESTAMP,
+  CONSTRAINT resources_analysis_status_check
+    CHECK (analysis_status IN ('none', 'approved')),
+  CONSTRAINT resources_analysis_confidence_check
+    CHECK (analysis_confidence IS NULL OR (analysis_confidence >= 0 AND analysis_confidence <= 1)),
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
