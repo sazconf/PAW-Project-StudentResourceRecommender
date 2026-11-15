@@ -3,6 +3,11 @@ function errorHandler(error, request, response, next) {
     return next(error);
   }
 
+  if (process.env.NODE_ENV !== 'production') {
+    console.error(`Request failed: ${request.method} ${request.originalUrl}`);
+    console.error(error && error.stack ? error.stack : error);
+  }
+
   const statusCode = error.statusCode || 500;
   const isApiRequest = request.originalUrl.startsWith('/api');
 

@@ -1,5 +1,6 @@
 const ResourceModel = require('../models/resourceModel');
-const { testConnection } = require('../config/db');
+const { testConnection, pool } = require('../config/db');
+const multer = require('multer');
 const {
   getRecommendations,
   getSampleResources
@@ -16,6 +17,11 @@ const {
 const {
   QueryUnderstandingError
 } = require('../services/queryUnderstanding.service');
+const {
+  prepareImport,
+  normalizeTitle,
+  normalizeUrl
+} = require('../services/resourceImport.service');
 
 const ALLOWED_DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced', 'Unknown'];
 const ALLOWED_RESOURCE_TYPES = [
@@ -27,6 +33,24 @@ const ALLOWED_RESOURCE_TYPES = [
   'Course',
   ...ANALYSIS_RESOURCE_TYPES
 ];
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024, files: 1 }
+});
+
+function receiveImportFile(request, response, next) {
+  upload.single('file')(request, response, (error) => {
+    if (error) {
+      return response.status(400).json({
+        status: 'error',
+        message: error instanceof multer.MulterError
+          ? error.message
+          : 'The uploaded file could not be processed.'
+      });
+    }
+    return next();
+  });
+}
 
 /**
  * Validate resource payload.
@@ -178,6 +202,29 @@ async function getStatus(request, response, next) {
 async function getAllResources(request, response, next) {
   try {
     const { subject, keyword, difficulty, sort } = request.query;
+    if (request.query.page !== undefined || request.query.limit !== undefined) {
+      const page = Math.max(Number.parseInt(request.query.page, 10) || 1, 1);
+      const limit = Math.min(Math.max(Number.parseInt(request.query.limit, 10) || 10, 1), 100);
+      const paged = await ResourceModel.findPage({
+        page,
+        limit,
+        search: request.query.search,
+        subject,
+        difficulty,
+        resourceType: request.query.resource_type,
+        analysisStatus: request.query.analysis_status,
+        sort
+      });
+      return response.json({
+        data: paged.rows,
+        pagination: {
+          page,
+          limit,
+          total: paged.total,
+          totalPages: Math.ceil(paged.total / limit)
+        }
+      });
+    }
     const resources = await ResourceModel.findAll({ subject, keyword, difficulty, sort });
     return response.json(resources);
   } catch (error) {
@@ -189,6 +236,18 @@ async function getAllResources(request, response, next) {
     } catch {
       return next(error);
     }
+  }
+}
+
+/**
+ * GET /api/resources/stats
+ * Retrieve database-derived catalogue statistics.
+ */
+async function getResourceStats(request, response, next) {
+  try {
+    return response.json(await ResourceModel.getStats());
+  } catch (error) {
+    return next(error);
   }
 }
 
@@ -357,6 +416,189 @@ async function deleteResource(request, response, next) {
   }
 }
 
+function parseImportMapping(value) {
+  if (!value) return undefined;
+  try {
+    const mapping = JSON.parse(value);
+    if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping)) {
+      throw new Error('Mapping must be an object.');
+    }
+    return mapping;
+  } catch (error) {
+    throw new Error('Column mapping must be valid JSON.');
+  }
+}
+
+function getSelectionFilters(body) {
+  const filters = body && body.filters && typeof body.filters === 'object' ? body.filters : {};
+  const allowed = ['search', 'subject', 'difficulty', 'resourceType', 'analysisStatus'];
+  const result = {};
+  allowed.forEach((field) => {
+    if (filters[field] !== undefined && filters[field] !== null) {
+      if (typeof filters[field] !== 'string' || filters[field].length > 255) {
+        throw new Error(`Invalid selection filter: ${field}.`);
+      }
+      result[field] = filters[field];
+    }
+  });
+  return result;
+}
+
+function parseResourceIds(value) {
+  if (!Array.isArray(value)) throw new Error('Selected resource IDs must be an array.');
+  const ids = [...new Set(value.map((id) => Number(id)))];
+  if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {
+    throw new Error('Selected resource IDs must be positive integers.');
+  }
+  return ids;
+}
+
+function handleImportError(error, request, response, next) {
+  if (error instanceof multer.MulterError ||
+      (error.message && (error.message.includes('file') || error.message.includes('CSV') || error.message.includes('XLSX')))) {
+    return response.status(400).json({ status: 'error', message: error.message });
+  }
+  return next(error);
+}
+
+async function previewResourceImport(request, response, next) {
+  try {
+    const report = await prepareImport(
+      request.file,
+      parseImportMapping(request.body && request.body.mapping),
+      ResourceModel
+    );
+    return response.json({ status: 'success', data: report });
+  } catch (error) {
+    return handleImportError(error, request, response, next);
+  }
+}
+
+async function confirmResourceImport(request, response, next) {
+  try {
+    if (String(request.body && request.body.confirmed).toLowerCase() !== 'true') {
+      return response.status(400).json({
+        status: 'error',
+        message: 'Import requires explicit confirmation.'
+      });
+    }
+    const report = await prepareImport(
+      request.file,
+      parseImportMapping(request.body && request.body.mapping),
+      ResourceModel
+    );
+    if (report.mappingErrors) {
+      return response.status(400).json({
+        status: 'error',
+        message: 'Import contains mapping errors and was not inserted.',
+        data: report
+      });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const existing = (await client.query('SELECT title, url FROM resources FOR UPDATE')).rows;
+      const existingTitles = new Set(existing.map((row) => normalizeTitle(row.title)));
+      const existingUrls = new Set(existing.map((row) => {
+        try {
+          return normalizeUrl(row.url);
+        } catch (error) {
+          return '';
+        }
+      }));
+      const insertable = report.candidates.filter((candidate) =>
+        !existingTitles.has(candidate.titleKey) && !existingUrls.has(candidate.urlKey)
+      );
+      const inserted = await ResourceModel.insertImportRows(
+        client,
+        insertable.map((candidate) => candidate.mapped)
+      );
+      await client.query('COMMIT');
+      return response.json({
+        status: 'success',
+        message: 'Resources imported successfully.',
+        data: {
+          inserted,
+          skipped: report.candidates.length - insertable.length + report.summary.duplicates,
+          invalid: report.summary.invalid,
+          report
+        }
+      });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    return handleImportError(error, request, response, next);
+  }
+}
+
+async function getSelectionCount(request, response, next) {
+  try {
+    const ids = await ResourceModel.findIds(getSelectionFilters(request.body));
+    return response.json({ status: 'success', count: ids.length });
+  } catch (error) {
+    if (error.message && error.message.startsWith('Invalid selection filter')) {
+      return response.status(400).json({ status: 'error', message: error.message });
+    }
+    return next(error);
+  }
+}
+
+async function bulkDeleteResources(request, response, next) {
+  try {
+    if (!request.body || request.body.confirmed !== true) {
+      return response.status(400).json({
+        status: 'error',
+        message: 'Bulk deletion requires explicit irreversible-action confirmation.'
+      });
+    }
+    const selection = request.body.selection;
+    if (!selection || !['explicit', 'all'].includes(selection.mode)) {
+      return response.status(400).json({ status: 'error', message: 'A valid resource selection is required.' });
+    }
+    const filters = getSelectionFilters(selection);
+    const excludedIds = selection.mode === 'all' ? parseResourceIds(selection.excludedIds || []) : [];
+    const explicitIds = selection.mode === 'explicit' ? parseResourceIds(selection.ids || []) : [];
+    const matchingIds = selection.mode === 'all'
+      ? (await ResourceModel.findIds(filters)).filter((id) => !excludedIds.includes(Number(id)))
+      : explicitIds;
+    if (matchingIds.length === 0) {
+      return response.status(400).json({ status: 'error', message: 'Select at least one resource to delete.' });
+    }
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const deletedRows = await ResourceModel.deleteMany(client, matchingIds);
+      await client.query('COMMIT');
+      return response.json({
+        status: 'success',
+        message: `${deletedRows.length} resource(s) deleted permanently.`,
+        data: {
+          requested: matchingIds.length,
+          deleted: deletedRows.length,
+          missing: matchingIds.length - deletedRows.length
+        }
+      });
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  } catch (error) {
+    if (error.message && (error.message.startsWith('Invalid selection') ||
+        error.message.startsWith('Selected resource IDs'))) {
+      return response.status(400).json({ status: 'error', message: error.message });
+    }
+    return next(error);
+  }
+}
+
 /**
  * POST /api/recommendations
  * Generates personalized recommendations based on recent search history
@@ -434,11 +676,17 @@ async function getPersonalizedRecommendations(request, response, next) {
 module.exports = {
   getStatus,
   getAllResources,
+  getResourceStats,
   getProducts: getAllResources, // Alias for backward compatibility
   getResourceById,
   analyzeResource,
   createResource,
   updateResource,
   deleteResource,
+  receiveImportFile,
+  previewResourceImport,
+  confirmResourceImport,
+  getSelectionCount,
+  bulkDeleteResources,
   getPersonalizedRecommendations
 };

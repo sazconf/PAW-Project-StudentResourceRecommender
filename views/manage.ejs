@@ -6,13 +6,88 @@
       <h1>Manage Resources</h1>
       <p>Create, update, and manage persistent learning materials stored in PostgreSQL.</p>
     </div>
-    <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#resourceModal" id="openAddModalBtn">
-      <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Resource
-    </button>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-primary" type="button" data-bs-toggle="modal" data-bs-target="#importModal" id="openImportModalBtn">
+        <i class="bi bi-upload me-1" aria-hidden="true"></i>Import Resources
+      </button>
+      <button class="btn btn-primary" type="button" data-bs-toggle="modal" data-bs-target="#resourceModal" id="openAddModalBtn">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add Resource
+      </button>
+    </div>
   </header>
 
   <!-- Live Toast Notification Container -->
   <div id="alertContainer" class="mb-3"></div>
+
+  <section class="row g-3 mb-4" aria-label="Resource catalogue statistics">
+    <div class="col-sm-6 col-lg-3"><div class="soft-card h-100"><small class="text-muted">Total resources</small><strong class="d-block fs-3" id="statTotal">—</strong></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="soft-card h-100"><small class="text-muted">AI assessed</small><strong class="d-block fs-3" id="statAssessed">—</strong></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="soft-card h-100"><small class="text-muted">Unassessed</small><strong class="d-block fs-3" id="statUnassessed">—</strong></div></div>
+    <div class="col-sm-6 col-lg-3"><div class="soft-card h-100"><small class="text-muted">Failed / processing</small><strong class="d-block fs-6 mt-2" id="statJobs">Not tracked</strong></div></div>
+  </section>
+
+  <section class="soft-card mb-4 assessment-dashboard" aria-labelledby="assessmentHeading">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <span class="eyebrow">ADMIN-CONTROLLED AI</span>
+        <h2 id="assessmentHeading" class="h4 mt-1">Assessment Queue</h2>
+        <p class="text-muted small mb-0">Gemini runs only after an administrator explicitly queues an assessment.</p>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-danger btn-sm" type="button" id="stopAllAssessmentsBtn">
+        <i class="bi bi-stop-circle me-1"></i>Stop All Assessments
+      </button>
+      <button class="btn btn-outline-secondary btn-sm" type="button" id="refreshAssessmentBtn">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh monitoring
+      </button>
+      </div>
+    </div>
+    <div class="row g-2 mt-3">
+      <div class="col-6 col-md-2"><small class="text-muted">Total jobs</small><strong class="d-block" id="assessmentTotal">0</strong></div>
+      <div class="col-6 col-md-2"><small class="text-muted">Pending</small><strong class="d-block" id="assessmentPending">0</strong></div>
+      <div class="col-6 col-md-2"><small class="text-muted">Processing</small><strong class="d-block" id="assessmentProcessing">0</strong></div>
+      <div class="col-6 col-md-2"><small class="text-muted">Completed</small><strong class="d-block" id="assessmentCompleted">0</strong></div>
+      <div class="col-6 col-md-2"><small class="text-muted">Failed</small><strong class="d-block" id="assessmentFailed">0</strong></div>
+      <div class="col-6 col-md-2"><small class="text-muted">Cancelled</small><strong class="d-block" id="assessmentCancelled">0</strong></div>
+    </div>
+    <div class="progress mt-3" role="progressbar" aria-label="Assessment progress">
+      <div class="progress-bar bg-success" id="assessmentProgress" style="width: 0%">0%</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+      <button class="btn btn-outline-primary btn-sm assessment-action-btn" data-assessment-mode="all" type="button">Reassess All</button>
+      <button class="btn btn-outline-primary btn-sm assessment-action-btn" data-assessment-mode="unassessed" type="button">Assess Only Unassessed</button>
+      <button class="btn btn-primary btn-sm assessment-action-btn" data-assessment-mode="selected" type="button">Assess Selected</button>
+    </div>
+    <p class="small text-muted mt-2 mb-0">Reassess All may consume Gemini quota or incur API costs. Existing approved metadata remains until a new result is validated and saved.</p>
+    <div id="assessmentCancellationNotice" class="alert alert-warning py-2 mt-3 mb-0" hidden>
+      Cancellation is in progress. Processing Gemini requests cannot be interrupted, but their results will be discarded.
+    </div>
+    <div id="assessmentFailureNotice" class="alert alert-danger py-2 mt-3 mb-0" hidden></div>
+    <div id="assessmentCurrent" class="small text-muted mt-3"></div>
+    <div class="table-responsive mt-3">
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Resource</th><th>Status</th><th>Attempts</th><th>Last error</th><th></th></tr></thead>
+        <tbody id="assessmentHistoryBody"><tr><td colspan="5" class="text-muted">No assessment jobs yet.</td></tr></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="soft-card mb-4 selection-toolbar" aria-label="Resource selection toolbar">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+      <div>
+        <strong><span id="selectedResourceCount">0</span> selected</strong>
+        <span id="selectionScopeLabel" class="text-muted small ms-2"></span>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <button id="selectAllResourcesBtn" class="btn btn-outline-secondary btn-sm" type="button">Select All</button>
+        <button id="invertSelectionBtn" class="btn btn-outline-secondary btn-sm" type="button">Invert Selection</button>
+        <button id="unselectAllResourcesBtn" class="btn btn-outline-secondary btn-sm" type="button">Unselect All</button>
+        <button id="deleteSelectedBtn" class="btn btn-danger btn-sm" type="button" disabled>
+          <i class="bi bi-trash3 me-1"></i>Delete Selected
+        </button>
+      </div>
+    </div>
+  </section>
 
   <!-- Quick Filter & Summary Toolbar -->
   <section class="soft-card mb-4" aria-label="Catalog filters">
@@ -39,6 +114,28 @@
           <option>Beginner</option>
           <option>Intermediate</option>
           <option>Advanced</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="manageTypeFilter" class="form-select">
+          <option value="">All Types</option>
+          <option>Course</option><option>Tutorial</option><option>Article</option>
+          <option>Documentation</option><option>Video</option><option>Book</option><option>Other</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="manageStatusFilter" class="form-select">
+          <option value="">All Assessment Statuses</option>
+          <option value="approved">Approved</option>
+          <option value="none">Unassessed</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="manageSort" class="form-select" aria-label="Sort resources">
+          <option value="newest">Newest</option>
+          <option value="title">Title</option>
+          <option value="difficulty">Difficulty</option>
+          <option value="status">Assessment status</option>
         </select>
       </div>
       <div class="col-md-2 text-md-end">
@@ -76,12 +173,15 @@
         <caption class="visually-hidden">PostgreSQL Learning Resources Catalog</caption>
         <thead>
           <tr>
+            <th scope="col" style="width: 44px;"><input class="form-check-input" type="checkbox" id="selectPageResources" aria-label="Select visible resources"></th>
             <th scope="col" style="width: 50px;">ID</th>
             <th scope="col" style="min-width: 200px;">Resource Title &amp; Description</th>
             <th scope="col">Subject</th>
             <th scope="col">Keywords</th>
             <th scope="col">Difficulty</th>
             <th scope="col">Type</th>
+            <th scope="col">Assessment</th>
+            <th scope="col">Created</th>
             <th scope="col">Link</th>
             <th scope="col" class="text-end" style="min-width: 130px;">Actions</th>
           </tr>
@@ -92,6 +192,10 @@
       </table>
     </div>
   </section>
+
+  <nav id="managePagination" class="d-flex justify-content-center mb-4" aria-label="Resource catalogue pages" hidden>
+    <ul class="pagination mb-0" id="managePaginationList"></ul>
+  </nav>
 
   <!-- Footer counter -->
   <div class="d-flex justify-content-between align-items-center text-muted small px-1 mb-4">
@@ -281,6 +385,66 @@
           </button>
         </div>
       </form>
+    </div>
+  </div>
+</div>
+
+<!-- Import Resources Modal -->
+<div class="modal fade" id="importModal" tabindex="-1" aria-labelledby="importModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header" style="background: var(--forest); color: #fff;">
+        <h5 class="modal-title" id="importModalLabel"><i class="bi bi-upload me-2"></i>Import Resources</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <div id="importAlert" class="alert d-none" role="alert"></div>
+        <label for="importFile" class="form-label">CSV or XLSX file</label>
+        <input type="file" class="form-control" id="importFile" accept=".csv,.xlsx">
+        <div class="form-text">Maximum 5 MB and 2,000 data rows. Existing resources are never overwritten.</div>
+        <button type="button" class="btn btn-outline-primary btn-sm mt-3" id="previewImportBtn">Preview File</button>
+        <div id="importMappingSection" class="mt-3" hidden>
+          <h6>Column mapping</h6>
+          <p class="small text-muted">Review the suggested mapping before previewing the file.</p>
+          <div class="row g-2" id="importMappingFields"></div>
+        </div>
+        <div id="importPreviewSection" class="mt-4" hidden>
+          <div class="d-flex justify-content-between align-items-center mb-2">
+            <h6 class="mb-0">Import preview</h6>
+            <span id="importSummary" class="small text-muted"></span>
+          </div>
+          <div class="table-responsive import-preview-table">
+            <table class="table table-sm align-middle">
+              <thead><tr><th>Row</th><th>Title</th><th>Subject</th><th>Status</th><th>Details</th></tr></thead>
+              <tbody id="importPreviewBody"></tbody>
+            </table>
+          </div>
+          <button type="button" class="btn btn-success mt-3" id="confirmImportBtn" disabled>
+            <span class="spinner-border spinner-border-sm me-1 d-none" id="importSpinner"></span>
+            Confirm and Import Valid Resources
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Delete Confirmation Modal -->
+<div class="modal fade" id="bulkDeleteModal" tabindex="-1" aria-labelledby="bulkDeleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="bulkDeleteModalLabel"><i class="bi bi-trash3 me-2"></i>Confirm Bulk Deletion</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <p>You are about to permanently delete <strong id="bulkDeleteCount">0</strong> selected resource(s).</p>
+        <p class="text-danger small mb-0"><i class="bi bi-exclamation-circle me-1"></i>This irreversible action cannot be undone.</p>
+      </div>
+      <div class="modal-footer bg-light">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirmBulkDeleteBtn">Delete Selected Permanently</button>
+      </div>
     </div>
   </div>
 </div>
