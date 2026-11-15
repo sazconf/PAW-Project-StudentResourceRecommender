@@ -138,13 +138,17 @@
           : typeof payload.reply === 'string' ? payload.reply : 'The request could not be completed.';
         throw new Error(errorMessage);
       }
+      const recommendedResources = Array.isArray(payload && payload.recommendedResources)
+        ? payload.recommendedResources
+        : (payload && Array.isArray(payload.resources) ? payload.resources : null);
+
       if (!payload || payload.success !== true || typeof payload.reply !== 'string' ||
-          !Array.isArray(payload.resources)) {
+          !recommendedResources) {
         throw new Error('The assistant returned an unexpected response.');
       }
 
       addMessage(payload.reply, 'assistant-message-ai');
-      addResources(payload.resources);
+      addResources(recommendedResources);
       conversationHistory = conversationHistory
         .concat([
           { role: 'user', text: message },

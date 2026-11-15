@@ -12,6 +12,7 @@ const {
   getStatus,
   getAllResources,
   getResourceStats,
+  exportResourcesBackup,
   getResourceById,
   analyzeResource,
   createResource,
@@ -34,6 +35,7 @@ router.get('/status', getStatus);
 // Resource REST API (CRUD operations)
 router.get('/resources', getAllResources);
 router.get('/resources/stats', requireAdmin, getResourceStats);
+router.get('/resources/export', requireAdmin, exportResourcesBackup);
 router.post('/resources/import/preview', requireAdmin, requireCsrf, receiveImportFile, previewResourceImport);
 router.post('/resources/import/confirm', requireAdmin, requireCsrf, receiveImportFile, confirmResourceImport);
 router.post('/resources/selection/count', requireAdmin, requireCsrf, getSelectionCount);

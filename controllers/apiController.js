@@ -18,6 +18,8 @@ const {
   QueryUnderstandingError
 } = require('../services/queryUnderstanding.service');
 const {
+  MAX_BACKUP_FILE_BYTES,
+  exportResourcesToXlsx,
   prepareImport,
   normalizeTitle,
   normalizeUrl
@@ -35,7 +37,7 @@ const ALLOWED_RESOURCE_TYPES = [
 ];
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 5 * 1024 * 1024, files: 1 }
+  limits: { fileSize: MAX_BACKUP_FILE_BYTES, files: 1 }
 });
 
 function receiveImportFile(request, response, next) {
@@ -203,25 +205,56 @@ async function getAllResources(request, response, next) {
   try {
     const { subject, keyword, difficulty, sort } = request.query;
     if (request.query.page !== undefined || request.query.limit !== undefined) {
-      const page = Math.max(Number.parseInt(request.query.page, 10) || 1, 1);
+      const requestedPage = Math.max(Number.parseInt(request.query.page, 10) || 1, 1);
       const limit = Math.min(Math.max(Number.parseInt(request.query.limit, 10) || 10, 1), 100);
-      const paged = await ResourceModel.findPage({
-        page,
+      const pageFilters = {
+        page: requestedPage,
         limit,
-        search: request.query.search,
+        search: request.query.search !== undefined ? request.query.search : keyword,
         subject,
         difficulty,
         resourceType: request.query.resource_type,
         analysisStatus: request.query.analysis_status,
         sort
-      });
+      };
+      const paged = await ResourceModel.findPage(pageFilters);
+      const totalPages = Math.ceil(paged.total / limit);
+
+      if (paged.total === 0) {
+        return response.json({
+          data: [],
+          pagination: {
+            page: 1,
+            limit,
+            total: 0,
+            totalPages: 0
+          }
+        });
+      }
+
+      if (requestedPage > totalPages) {
+        const clampedPaged = await ResourceModel.findPage({
+          ...pageFilters,
+          page: totalPages
+        });
+        return response.json({
+          data: clampedPaged.rows,
+          pagination: {
+            page: totalPages,
+            limit,
+            total: clampedPaged.total,
+            totalPages
+          }
+        });
+      }
+
       return response.json({
         data: paged.rows,
         pagination: {
-          page,
+          page: requestedPage,
           limit,
           total: paged.total,
-          totalPages: Math.ceil(paged.total / limit)
+          totalPages
         }
       });
     }
@@ -461,6 +494,29 @@ function handleImportError(error, request, response, next) {
   return next(error);
 }
 
+/**
+ * GET /api/resources/export
+ * Export the entire PostgreSQL resource catalogue and approved AI metadata as XLSX.
+ */
+async function exportResourcesBackup(request, response, next) {
+  try {
+    const resources = await ResourceModel.findAll({ sort: 'id' });
+    const { buffer, filename } = await exportResourcesToXlsx(resources);
+    response.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    );
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    response.setHeader('Cache-Control', 'no-store');
+    return response.send(buffer);
+  } catch (error) {
+    if (error && error.message && error.message.includes('backup XLSX file')) {
+      return response.status(400).json({ status: 'error', message: error.message });
+    }
+    return next(error);
+  }
+}
+
 async function previewResourceImport(request, response, next) {
   try {
     const report = await prepareImport(
@@ -617,6 +673,7 @@ async function getPersonalizedRecommendations(request, response, next) {
           query: naturalLanguageQuery.trim(),
           intent: discovery.intent,
           resources: discovery.resources,
+          recommendedResources: discovery.resources,
           recommendations: discovery.resources
         });
       } catch (error) {
@@ -684,6 +741,7 @@ module.exports = {
   updateResource,
   deleteResource,
   receiveImportFile,
+  exportResourcesBackup,
   previewResourceImport,
   confirmResourceImport,
   getSelectionCount,

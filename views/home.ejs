@@ -2,9 +2,17 @@
 <main class="page-container">
   <section class="home-hero">
     <div class="hero-copy">
-      <span class="eyebrow">YOUR PERSONAL STUDY COMPANION</span>
+      <span class="eyebrow">AI-POWERED LEARNING DISCOVERY</span>
       <h1>Find the right learning resources for your study</h1>
-      <p>Discover curated tutorials, articles, documentation and other learning materials based on your subject, keywords and difficulty level.</p>
+      <p>Describe your study goal or topic in plain language and get grounded learning materials from the SSR catalogue.</p>
+      <div class="mt-3 d-flex flex-wrap gap-2">
+        <a class="btn btn-outline-primary btn-sm" href="/assistant">
+          <i class="bi bi-chat-dots me-1" aria-hidden="true"></i>Open Conversational AI Assistant
+        </a>
+        <a class="btn btn-outline-secondary btn-sm" href="/resources">
+          <i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i>Browse Full Catalogue
+        </a>
+      </div>
     </div>
     <div class="hero-illustration" aria-hidden="true">
       <i class="bi bi-mortarboard-fill"></i>
@@ -13,74 +21,84 @@
     </div>
   </section>
 
-  <section class="soft-card get-started-card" aria-labelledby="get-started-heading">
-    <h2 id="get-started-heading">Get Started</h2>
-    <p class="section-subtitle">Select your preferences and get personalized learning resources.</p>
-    <form class="resource-search-form" action="/resources" method="get">
-      <div class="row g-3">
-        <div class="col-md-4">
-          <label class="form-label" for="homeSubject">Subject</label>
-          <select class="form-select" id="homeSubject" name="subject">
-            <option value="">Any subject</option>
-            <option>Mathematics</option><option>Web Development</option><option>Programming</option>
-            <option>Computer Science</option><option>Academic Skills</option>
-          </select>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label" for="homeKeyword">Keyword or Topic</label>
-          <input class="form-control" id="homeKeyword" name="keyword" type="search" placeholder="e.g. algebra">
-        </div>
-        <div class="col-md-4">
-          <label class="form-label" for="homeDifficulty">Difficulty Level</label>
-          <select class="form-select" id="homeDifficulty" name="difficulty">
-            <option value="">Any level</option><option>Beginner</option><option>Intermediate</option><option>Advanced</option>
-          </select>
-        </div>
+  <section class="soft-card natural-discovery-card" aria-labelledby="naturalDiscoveryHeading">
+    <div class="discovery-heading">
+      <div>
+        <span class="eyebrow">PRIMARY AI SEARCH</span>
+        <h2 id="naturalDiscoveryHeading">Ask AI what you want to learn</h2>
+        <p class="section-subtitle mb-0">Try a learning goal such as “I want to learn computer networking from zero” or “SQL basics for data analysis.”</p>
       </div>
-      <button class="btn btn-primary w-100 mt-4" type="submit"><i class="bi bi-search me-2" aria-hidden="true"></i>Get Recommendations</button>
+    </div>
+    <form id="naturalSearchForm" class="mt-3">
+      <label class="form-label" for="naturalSearchQuery">Learning goal or topic</label>
+      <div class="input-group">
+        <input class="form-control" id="naturalSearchQuery" name="q" type="search" maxlength="500"
+          value="<%= typeof initialQuery !== 'undefined' ? initialQuery : '' %>"
+          placeholder="e.g. Recommend beginner resources for learning CCNA" autocomplete="off">
+        <button class="btn btn-primary" id="naturalSearchButton" type="submit">
+          <span class="spinner-border spinner-border-sm me-1 d-none" id="naturalSearchSpinner" aria-hidden="true"></span>
+          <span id="naturalSearchButtonText"><i class="bi bi-stars me-1" aria-hidden="true"></i>Find with AI</span>
+        </button>
+      </div>
+      <div id="naturalSearchStatus" class="form-text" role="status" aria-live="polite">
+        AI Search matches your goal against verified SSR PostgreSQL catalogue records.
+      </div>
+      <div id="naturalSearchError" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
     </form>
   </section>
 
-  <section class="recommendations-section" aria-labelledby="recommendations-heading">
-    <div class="recommendations-heading">
-      <div>
-        <h2 id="recommendations-heading">Recommended for You</h2>
-        <p>Based on your recent searches.</p>
-      </div>
-      <a class="btn btn-outline-success btn-sm" href="/resources">Browse all resources</a>
+  <section class="examples-section" aria-labelledby="examples-heading">
+    <h2 id="examples-heading" class="section-heading">Popular AI search topics</h2>
+    <div class="topic-buttons">
+      <button type="button" class="btn btn-outline-secondary topic-chip" data-ai-topic="Subnetting and IP addressing">Subnetting</button>
+      <button type="button" class="btn btn-outline-secondary topic-chip" data-ai-topic="SQL database fundamentals">SQL Basics</button>
+      <button type="button" class="btn btn-outline-secondary topic-chip" data-ai-topic="Introduction to cloud computing">Cloud Computing</button>
+      <button type="button" class="btn btn-outline-secondary topic-chip" data-ai-topic="Essential Linux commands for beginners">Linux Commands</button>
     </div>
-    <div id="homeRecommendationsLoading" class="state-card recommendation-state">
-      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading recommendations...
-    </div>
-    <div id="homeRecommendationsError" class="alert alert-danger" role="alert" hidden>
-      Recommendations are temporarily unavailable. Please try again later.
-    </div>
-    <div id="homeRecommendationsEmpty" class="state-card recommendation-state" hidden>
-      <i class="bi bi-book empty-icon" aria-hidden="true"></i>
-      <h2>No recommendations yet</h2>
-      <p>Complete a search to personalize this panel. Beginner-friendly resources will appear here in the meantime.</p>
-    </div>
-    <div id="homeRecommendations" class="recommendation-grid" hidden></div>
   </section>
 
-  <section class="examples-section" aria-labelledby="examples-heading">
-    <h2 id="examples-heading" class="section-heading">Example topics</h2>
-    <div class="topic-buttons">
-      <a href="/resources?keyword=Subnetting" class="btn btn-outline-secondary">Subnetting</a>
-      <a href="/resources?keyword=HTML+Forms" class="btn btn-outline-secondary">HTML Forms</a>
-      <a href="/resources?keyword=Cloud+Basics" class="btn btn-outline-secondary">Cloud Basics</a>
-      <a href="/resources?keyword=Linux+Commands" class="btn btn-outline-secondary">Linux Commands</a>
+  <section class="recommendations-section" aria-labelledby="previewSectionHeading">
+    <div class="results-toolbar">
+      <div>
+        <span class="eyebrow" id="previewSectionEyebrow">CATALOGUE PREVIEW</span>
+        <h2 id="previewSectionHeading" class="h4 mt-1 mb-0">Featured Learning Resources</h2>
+      </div>
+      <div class="d-flex align-items-center gap-2 flex-wrap">
+        <strong id="resultCount" class="small text-muted">Loading resources...</strong>
+        <button type="button" id="resetAiSearchBtn" class="btn btn-outline-secondary btn-sm" hidden>
+          <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Show Resource Preview
+        </button>
+      </div>
+    </div>
+
+    <div id="resourceLoading" class="state-card" hidden>
+      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading resources...
+    </div>
+    <div id="resourceError" class="alert alert-danger" role="alert" hidden>
+      We could not load resources right now. Please try again.
+    </div>
+    <div id="resourceResults" class="resource-list"></div>
+
+    <div class="preview-footer-cta">
+      <div>
+        <strong class="d-block">Want to explore the entire catalogue?</strong>
+        <span id="previewTotalNote" class="text-muted small">Showing a curated preview of up to 12 resources.</span>
+      </div>
+      <a class="btn btn-outline-success" id="browseAllResourcesBtn" href="/resources">
+        <i class="bi bi-grid-3x3-gap me-2" aria-hidden="true"></i>Browse All Resources
+      </a>
     </div>
   </section>
 
   <section class="how-section" aria-labelledby="how-heading">
     <h2 id="how-heading" class="section-heading">How it works</h2>
     <div class="row g-3">
-      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-sliders2"></i></span><div><h3>1. Select your preferences</h3><p>Choose a subject, enter a topic and select your difficulty level.</p></div></article></div>
-      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-search"></i></span><div><h3>2. Get relevant resources</h3><p>Our system finds learning materials matching your search criteria.</p></div></article></div>
-      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-book"></i></span><div><h3>3. Start learning</h3><p>Open the resources and build your knowledge at your own pace.</p></div></article></div>
+      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-stars"></i></span><div><h3>1. Describe your goal</h3><p>Enter any topic, skill level, or study question in plain language using AI Search.</p></div></article></div>
+      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-collection"></i></span><div><h3>2. Explore matched cards</h3><p>Review structured resource cards grounded in our PostgreSQL catalogue, or open the paginated catalogue.</p></div></article></div>
+      <div class="col-lg-4"><article class="step-card"><span class="step-icon"><i class="bi bi-chat-dots"></i></span><div><h3>3. Ask follow-up questions</h3><p>Use the AI Assistant for study plans, roadmaps, and concept explanations alongside SSR resources.</p></div></article></div>
     </div>
   </section>
+
   <%- include('partials/footer') %>
 </main>
 <%- include('partials/layoutEnd', { pageScript: '/js/home.js' }) %>

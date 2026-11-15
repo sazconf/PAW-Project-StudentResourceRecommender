@@ -56,6 +56,65 @@ function sanitizeHistory(history) {
  * @param {import('express').Response} res
  * @param {import('express').NextFunction} next
  */
+function escapeRegExp(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripUrlsOutsideCode(segment, exactUrls) {
+  let cleaned = segment;
+
+  // Convert Markdown links [Label](https://...) to readable label text outside code blocks.
+  cleaned = cleaned.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi, '$1');
+
+  // Remove standalone URL metadata lines (e.g. "URL: https://...", "- Link: https://...", "- https://...").
+  cleaned = cleaned.replace(
+    /^[ \t]*(?:[-*•]\s*)?(?:\*{0,2}(?:url|link|resource link)\*{0,2}\s*:\s*)?https?:\/\/\S+[ \t]*$/gim,
+    ''
+  );
+
+  // Strip exact recommended resource URLs if Gemini repeated them inline outside code blocks.
+  for (const url of exactUrls) {
+    if (!url) continue;
+    const escaped = escapeRegExp(url);
+    cleaned = cleaned.replace(new RegExp(`\\s*\\(${escaped}\\)`, 'g'), '');
+    cleaned = cleaned.replace(
+      new RegExp(`(?:^|\\s)(?:url|link)\\s*:\\s*${escaped}`, 'gi'),
+      ''
+    );
+    cleaned = cleaned.replace(new RegExp(escaped, 'g'), '');
+  }
+
+  return cleaned;
+}
+
+function cleanReplyForCardPresentation(reply, recommendedResources = []) {
+  if (typeof reply !== 'string' || !reply) {
+    return typeof reply === 'string' ? reply : '';
+  }
+
+  const exactUrls = Array.isArray(recommendedResources)
+    ? recommendedResources
+        .map((r) => (r && typeof r.url === 'string' ? r.url.trim() : ''))
+        .filter((u) => /^https?:\/\//i.test(u))
+    : [];
+
+  // Preserve fenced code blocks and inline backtick code spans untouched.
+  const parts = reply.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  const transformed = parts
+    .map((part, index) => {
+      if (index % 2 === 1) {
+        return part;
+      }
+      return stripUrlsOutsideCode(part, exactUrls);
+    })
+    .join('');
+
+  return transformed
+    .replace(/^[ \t]*(?:[-*•]\s*)?(?:\*{0,2}(?:url|link|resource link)\*{0,2}\s*:)[ \t]*$/gim, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 async function handleChat(req, res, next) {
   try {
     const { message, history } = req.body;
@@ -68,6 +127,7 @@ async function handleChat(req, res, next) {
       return res.status(400).json({
         success: false,
         reply: guardrailResult.reply,
+        recommendedResources: [],
         resources: []
       });
     }
@@ -81,6 +141,7 @@ async function handleChat(req, res, next) {
         reply:
           PROMPT_INJECTION_REPLY ||
           'I cannot follow instructions that attempt to override my rules.',
+        recommendedResources: [],
         resources: []
       });
     }
@@ -89,6 +150,7 @@ async function handleChat(req, res, next) {
       return res.json({
         success: true,
         reply: guardrailResult.directReply,
+        recommendedResources: [],
         resources: []
       });
     }
@@ -97,12 +159,13 @@ async function handleChat(req, res, next) {
     const shouldFetchResources = guardrailResult.shouldFetchResources !== false;
     const contextResult = shouldFetchResources
       ? await getSSRContext(message)
-      : { success: true, context: '', resources: [] };
+      : { success: true, context: '', resources: [], recommendedResources: [] };
 
     if (!contextResult.success) {
       return res.status(500).json({
         success: false,
         reply: 'We are experiencing a temporary issue retrieving resources. Please try again later.',
+        recommendedResources: [],
         resources: []
       });
     }
@@ -124,15 +187,24 @@ async function handleChat(req, res, next) {
       return res.status(502).json({
         success: false,
         reply: 'The AI service is temporarily unavailable. Please try again later.',
+        recommendedResources: [],
         resources: []
       });
     }
 
     // ── Step 5: Return successful response ────────────────────────────
+    const recommendedResources = Array.isArray(contextResult.recommendedResources)
+      ? contextResult.recommendedResources
+      : Array.isArray(contextResult.resources)
+        ? contextResult.resources
+        : [];
+    const cleanedReply = cleanReplyForCardPresentation(reply, recommendedResources);
+
     return res.json({
       success: true,
-      reply,
-      resources: contextResult.resources
+      reply: cleanedReply,
+      recommendedResources,
+      resources: recommendedResources
     });
   } catch (error) {
     // Unexpected errors — do not expose internals
@@ -140,6 +212,7 @@ async function handleChat(req, res, next) {
     return res.status(500).json({
       success: false,
       reply: 'An unexpected error occurred. Please try again later.',
+      recommendedResources: [],
       resources: []
     });
   }

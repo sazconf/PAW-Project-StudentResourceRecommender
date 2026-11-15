@@ -1,34 +1,37 @@
 <aside class="ssr-sidebar" id="mainSidebar">
-  <div class="brand">
+  <a class="brand" href="/">
     <div class="brand-mark" aria-hidden="true"><i class="bi bi-book"></i></div>
     <div class="brand-name">Smart Student</div>
     <div class="brand-subtitle">Resource Recommender</div>
-  </div>
+  </a>
   <nav class="sidebar-nav" aria-label="Main navigation">
-    <a class="sidebar-link <%= activePage === 'home' ? 'active' : '' %>" href="/">
-      <i class="bi bi-house-door" aria-hidden="true"></i><span>Home</span>
+    <a class="sidebar-link <%= activePage === 'home' || activePage === 'resources' ? 'active' : '' %>" href="/">
+      <i class="bi bi-stars" aria-hidden="true"></i><span>Find Resources</span>
     </a>
-    <a class="sidebar-link <%= activePage === 'resources' ? 'active' : '' %>" href="/resources">
-      <i class="bi bi-search" aria-hidden="true"></i><span>Find Resources</span>
-    </a>
-    <a class="sidebar-link <%= activePage === 'manage' ? 'active' : '' %>" href="/manage">
-      <i class="bi bi-folder2-open" aria-hidden="true"></i><span>Manage Resources</span>
+    <a class="sidebar-link <%= activePage === 'assistant' ? 'active' : '' %>" href="/assistant">
+      <i class="bi bi-chat-dots" aria-hidden="true"></i><span>AI Assistant</span>
     </a>
     <a class="sidebar-link <%= activePage === 'history' ? 'active' : '' %>" href="/history">
       <i class="bi bi-clock-history" aria-hidden="true"></i><span>Search History</span>
     </a>
-    <a class="sidebar-link <%= activePage === 'assistant' ? 'active' : '' %>" href="/assistant">
-      <i class="bi bi-stars" aria-hidden="true"></i><span>AI Assistant</span>
-    </a>
   </nav>
-  <% if (adminUser) { %>
-    <form method="post" action="/admin/logout" class="mt-4 px-3">
-      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
-      <button class="btn btn-sm btn-outline-light w-100" type="submit">
-        <i class="bi bi-box-arrow-right me-1"></i>Sign out
-      </button>
-    </form>
-  <% } %>
+  <div class="sidebar-admin-footer" aria-label="Administrator navigation">
+    <span class="sidebar-admin-label">Administration</span>
+    <a class="sidebar-admin-link <%= activePage === 'manage' ? 'active' : '' %>" href="/manage">
+      <i class="bi bi-shield-lock" aria-hidden="true"></i><span>Manage Resources</span>
+    </a>
+    <% if (adminUser) { %>
+      <div class="sidebar-admin-session">
+        <small class="sidebar-admin-user"><i class="bi bi-person-check me-1" aria-hidden="true"></i><%= adminUser %></small>
+        <form method="post" action="/admin/logout" class="mt-2">
+          <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+          <button class="btn btn-sm btn-outline-light w-100" type="submit">
+            <i class="bi bi-box-arrow-right me-1"></i>Sign out
+          </button>
+        </form>
+      </div>
+    <% } %>
+  </div>
 </aside>
 <button class="mobile-menu-button" type="button" aria-label="Open navigation" aria-controls="mainSidebar" aria-expanded="false">
   <i class="bi bi-list" aria-hidden="true"></i>

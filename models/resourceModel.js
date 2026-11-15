@@ -382,12 +382,22 @@ class ResourceModel {
   static async insertImportRows(client, rows) {
     let inserted = 0;
     for (const resource of rows) {
+      const isApproved = resource.analysis_status === 'approved';
       await client.query(
         `INSERT INTO resources (
           title, subject, keyword, difficulty, resource_type, description, url,
           topics, prerequisites, difficulty_reason, analysis_confidence,
-          analysis_status, analysis_timestamp
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NULL, NULL, 'none', NULL)`,
+          analysis_status, analysis_timestamp,
+          analysis_description, analysis_subject, analysis_keyword,
+          analysis_difficulty, analysis_resource_type
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::varchar,
+          CASE
+            WHEN $12::varchar = 'approved' THEN COALESCE($13::timestamp, CURRENT_TIMESTAMP)
+            ELSE NULL
+          END,
+          $14, $15, $16, $17, $18
+        )`,
         [
           resource.title,
           resource.subject,
@@ -397,7 +407,16 @@ class ResourceModel {
           resource.description || '',
           resource.url,
           resource.topics || [],
-          resource.prerequisites || []
+          resource.prerequisites || [],
+          isApproved ? resource.difficulty_reason : null,
+          isApproved ? resource.analysis_confidence : null,
+          isApproved ? 'approved' : 'none',
+          isApproved && resource.analysis_timestamp ? resource.analysis_timestamp : null,
+          isApproved ? resource.analysis_description : null,
+          isApproved ? resource.analysis_subject : null,
+          isApproved ? resource.analysis_keyword : null,
+          isApproved ? resource.analysis_difficulty : null,
+          isApproved ? resource.analysis_resource_type : null
         ]
       );
       inserted += 1;

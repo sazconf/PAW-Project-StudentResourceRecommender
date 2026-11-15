@@ -183,10 +183,18 @@ async function runTests() {
     ]) {
       const res = await checkSSRQuestion(q);
       assert(
-        res.allowed === true && res.intent === 'educational' && res.shouldFetchResources === false,
-        `Allows educational question without forcing DB lookup: "${q}"`
+        res.allowed === true && res.intent === 'educational' && res.shouldFetchResources === true,
+        `Allows educational question with optional topic lookup: "${q}"`
       );
     }
+
+    const noTermEduRes = await checkSSRQuestion('Can you help me?');
+    assert(
+      noTermEduRes.allowed === true &&
+        noTermEduRes.intent === 'educational' &&
+        noTermEduRes.shouldFetchResources === false,
+      'Skips DB lookup for term-less help/educational question'
+    );
 
     for (const q of [
       'How should I start learning Python?',
@@ -514,6 +522,158 @@ async function runTests() {
       }
       delete require.cache[geminiConfigPath];
       delete require.cache[geminiServicePath];
+    }
+
+    // ── Recommendation matching precision, single-query limit, and card metadata ──
+    {
+      const prevFindAll = ResourceModel.findAll;
+      let findAllCalls = 0;
+      const precisionCatalog = [
+        {
+          id: 901,
+          title: 'Cisco Networking Essentials',
+          subject: 'Networking',
+          keyword: 'ccna cisco routing switching',
+          difficulty: 'Beginner',
+          resource_type: 'Course',
+          url: 'https://example.edu/cisco-networking',
+          description: 'Core routing and switching topics for network engineers.',
+          analysis_status: 'approved',
+          topics: ['VLANs', 'OSPF'],
+          prerequisites: ['Binary arithmetic']
+        },
+        {
+          id: 902,
+          title: 'Subnetting Mastery',
+          subject: 'Networking',
+          keyword: 'subnetting cidr ipv4',
+          difficulty: 'Beginner',
+          resource_type: 'Guide',
+          url: 'https://example.edu/subnetting-mastery',
+          description: 'Hands-on IPv4 CIDR subnetting exercises.',
+          analysis_status: 'approved',
+          topics: ['Subnetting', 'CIDR'],
+          prerequisites: ['IPv4 Basics']
+        },
+        {
+          id: 903,
+          title: 'Introduction to Cloud Computing',
+          subject: 'Cloud Computing',
+          keyword: 'cloud aws azure iaas paas',
+          difficulty: 'Beginner',
+          resource_type: 'Course',
+          url: 'https://example.edu/cloud-intro',
+          description: 'Learn foundational cloud service and deployment models.',
+          analysis_status: 'approved',
+          topics: ['IaaS', 'SaaS']
+        },
+        {
+          id: 904,
+          title: 'Algebra Foundations Lab',
+          subject: 'Mathematics',
+          keyword: 'algebra linear equations',
+          difficulty: 'Beginner',
+          resource_type: 'Course',
+          url: 'https://example.edu/algebra-lab',
+          description: 'Learn core problem-solving skills for college algebra.',
+          analysis_status: 'approved'
+        },
+        {
+          id: 905,
+          title: 'General Study Skills',
+          subject: 'Study Skills',
+          keyword: 'notes flashcards',
+          difficulty: 'Beginner',
+          resource_type: 'Guide',
+          url: 'https://example.edu/study-skills',
+          description: 'Effective study planning for technical exams.',
+          analysis_status: 'pending',
+          topics: ['Rust borrow checker']
+        },
+        {
+          id: 906,
+          title: 'Zero Trust Security Architecture',
+          subject: 'Cybersecurity',
+          keyword: 'zero trust security',
+          difficulty: 'Advanced',
+          resource_type: 'Course',
+          url: 'https://example.edu/zero-trust',
+          description: 'Zero trust network architecture principles.',
+          analysis_status: 'approved'
+        }
+      ];
+
+      ResourceModel.findAll = async () => {
+        findAllCalls += 1;
+        return precisionCatalog;
+      };
+
+      try {
+        findAllCalls = 0;
+        const termLessRes = await getSSRContext('Can you help me?');
+        assert(
+          findAllCalls === 0 &&
+            termLessRes.success === true &&
+            Array.isArray(termLessRes.recommendedResources) &&
+            termLessRes.recommendedResources.length === 0,
+          'getSSRContext skips DB query for term-less conversational prompt'
+        );
+
+        findAllCalls = 0;
+        const ccnaRes = await getSSRContext('Recommend resources for learning CCNA');
+        assert(findAllCalls === 1, 'CCNA lookup executes at most 1 ResourceModel.findAll call');
+        assert(
+          Array.isArray(ccnaRes.recommendedResources) &&
+            ccnaRes.recommendedResources.some((r) => r.id === 901) &&
+            !ccnaRes.recommendedResources.some((r) => r.id === 904),
+          'CCNA query matches Cisco Networking and excludes Algebra Foundations Lab'
+        );
+
+        findAllCalls = 0;
+        const subnetRes = await getSSRContext('Explain subnetting');
+        assert(findAllCalls === 1, 'Subnetting lookup executes 1 ResourceModel.findAll call');
+        assert(
+          subnetRes.recommendedResources.length > 0 && subnetRes.recommendedResources[0].id === 902,
+          'Educational subnetting query ranks Subnetting Mastery first in recommendedResources'
+        );
+
+        findAllCalls = 0;
+        const roadmapRes = await getSSRContext('Create a learning roadmap for cloud computing');
+        assert(findAllCalls === 1, 'Cloud roadmap lookup executes 1 ResourceModel.findAll call');
+        assert(
+          roadmapRes.recommendedResources.some((r) => r.id === 903),
+          'Cloud computing roadmap matches Introduction to Cloud Computing'
+        );
+
+        findAllCalls = 0;
+        const quantumRes = await getSSRContext('Can you recommend resources for quantum computing?');
+        assert(findAllCalls === 1, 'No-match quantum query executes 1 ResourceModel.findAll call');
+        assert(
+          quantumRes.recommendedResources.length === 0 && quantumRes.resources.length === 0,
+          'Quantum computing does not falsely match Introduction to Cloud Computing via generic token'
+        );
+
+        findAllCalls = 0;
+        const rustRes = await getSSRContext('Explain the Rust borrow checker');
+        assert(findAllCalls === 1, 'Rust query executes 1 ResourceModel.findAll call');
+        assert(
+          rustRes.recommendedResources.length === 0,
+          'Rust query returns no cards and ignores unapproved pending topics metadata'
+        );
+
+        const instruction = getSSRSystemInstruction();
+        assert(
+          /do not output raw urls|markdown links/i.test(instruction) &&
+            /clickable ssr resource cards/i.test(instruction),
+          'System instruction instructs Gemini not to print raw URLs/Markdown cards in text'
+        );
+        assert(
+          /clickable recommendation cards/i.test(ccnaRes.context),
+          'Context header tells Gemini UI renders clickable recommendation cards separately'
+        );
+      } finally {
+        ResourceModel.findAll = prevFindAll;
+      }
     }
   } finally {
     ResourceModel.findAll = originalFindAll;

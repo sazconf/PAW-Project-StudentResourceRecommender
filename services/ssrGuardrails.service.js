@@ -9,6 +9,7 @@
 const {
   stripInvisibleUnicode,
   extractDifficultyFilter,
+  extractSearchTerms,
   isCatalogDiscoveryQuery
 } = require('./ssrContext.service');
 
@@ -135,7 +136,8 @@ function classifyChatIntent(message) {
     return { intent: 'resource_discovery', shouldFetchResources: true };
   }
 
-  return { intent: 'educational', shouldFetchResources: false };
+  const searchTerms = extractSearchTerms(normalized);
+  return { intent: 'educational', shouldFetchResources: searchTerms.length > 0 };
 }
 
 /**

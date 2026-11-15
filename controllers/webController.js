@@ -1,18 +1,23 @@
 function renderHomePage(request, response) {
   response.render('home', {
-    pageTitle: 'Smart Student Resource Recommender',
-    activePage: 'home'
+    pageTitle: 'Find Learning Resources',
+    activePage: 'home',
+    initialQuery: request.query.q || request.query.keyword || ''
   });
 }
 
 function renderResourcesPage(request, response) {
+  const parsedPage = Number.parseInt(request.query.page, 10);
+  const currentPage = Number.isFinite(parsedPage) && parsedPage > 0 ? parsedPage : 1;
   response.render('resources', {
-    pageTitle: 'Find Learning Resources',
+    pageTitle: 'Browse All Resources',
     activePage: 'resources',
+    currentPage,
     filters: {
       subject: request.query.subject || '',
-      keyword: request.query.keyword || '',
-      difficulty: request.query.difficulty || ''
+      keyword: request.query.keyword || request.query.search || '',
+      difficulty: request.query.difficulty || '',
+      sort: request.query.sort || 'newest'
     }
   });
 }

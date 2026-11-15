@@ -103,6 +103,8 @@ if (typeof document !== 'undefined') (function () {
   const statusFilter = document.getElementById('manageStatusFilter');
   const sortSelect = document.getElementById('manageSort');
   const refreshBtn = document.getElementById('refreshTableBtn');
+  const exportBackupBtn = document.getElementById('exportBackupBtn');
+  const exportBackupSpinner = document.getElementById('exportBackupSpinner');
 
   // Form & Modals
   const resourceModalEl = document.getElementById('resourceModal');
@@ -884,11 +886,14 @@ if (typeof document !== 'undefined') (function () {
     renderImportMapping(report);
     importPreviewSection.hidden = false;
     const summary = report.summary;
+    const backupLabel = report.isBackup && report.backupMetadata
+      ? `SSR backup v${report.backupMetadata.version || '1.0'} · `
+      : '';
     importSummary.textContent =
-      `${summary.insertable || 0} ready, ${summary.duplicates} duplicate, ${summary.invalid} invalid, ${summary.empty} empty`;
+      `${backupLabel}${summary.insertable || 0} ready, ${summary.duplicates} duplicate, ${summary.invalid} invalid, ${summary.empty} empty`;
     importPreviewBody.innerHTML = (report.previewRows || report.rows || []).map((row) => {
       const record = row.record || {};
-      const details = (row.errors || []).join('; ');
+      const details = [].concat(row.errors || [], row.warnings || []).join('; ');
       const badge = row.status === 'valid'
         ? 'bg-success-subtle text-success'
         : row.status === 'empty'
@@ -905,9 +910,54 @@ if (typeof document !== 'undefined') (function () {
     if (report.mappingErrors && report.mappingErrors.length) {
       showImportAlert(report.mappingErrors.join(' '));
       confirmImportBtn.disabled = true;
+    } else if (report.isBackup && summary.existingDuplicates > 0) {
+      showImportAlert(
+        `Non-empty database detected: ${summary.existingDuplicates} existing resource(s) match this backup and will be skipped without updating existing records. A clean destination database is recommended for full catalogue restoration.`,
+        'warning'
+      );
+      confirmImportBtn.disabled = !(summary.insertable > 0);
     } else {
       importAlert.className = 'alert d-none';
       confirmImportBtn.disabled = !(summary.insertable > 0);
+    }
+  }
+
+  async function exportResourcesBackup() {
+    if (!exportBackupBtn) return;
+    exportBackupBtn.disabled = true;
+    if (exportBackupSpinner) exportBackupSpinner.classList.remove('d-none');
+
+    try {
+      const response = await ssrFetch('/api/resources/export', {
+        method: 'GET',
+        cache: 'no-store'
+      });
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.message || `Backup export failed (HTTP ${response.status}).`);
+      }
+
+      const disposition = response.headers.get('Content-Disposition') || '';
+      const filenameMatch = disposition.match(/filename="([^"]+)"/i);
+      const filename = filenameMatch ? filenameMatch[1] : 'ssr-resource-backup.xlsx';
+
+      const blob = await response.blob();
+      const objectUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(objectUrl);
+
+      showAlert('Resource catalogue backup (.xlsx) downloaded.', 'success');
+    } catch (error) {
+      console.error('Export backup error:', error);
+      showAlert(error.message || 'Could not export backup.', 'danger');
+    } finally {
+      exportBackupBtn.disabled = false;
+      if (exportBackupSpinner) exportBackupSpinner.classList.add('d-none');
     }
   }
 
@@ -944,7 +994,7 @@ if (typeof document !== 'undefined') (function () {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || 'The import failed.');
       showImportAlert(
-        `${result.data.inserted} resource(s) imported. ${result.data.skipped} duplicate(s) skipped.`,
+        `${result.data.inserted} resource(s) imported. ${result.data.skipped} duplicate(s) skipped (existing resources were not updated).`,
         'success'
       );
       confirmImportBtn.disabled = true;
@@ -1015,6 +1065,7 @@ if (typeof document !== 'undefined') (function () {
   if (openAddModalBtn) openAddModalBtn.addEventListener('click', resetForm);
   if (emptyAddBtn) emptyAddBtn.addEventListener('click', resetForm);
   if (refreshBtn) refreshBtn.addEventListener('click', loadResources);
+  if (exportBackupBtn) exportBackupBtn.addEventListener('click', exportResourcesBackup);
   if (refreshAssessmentBtn) refreshAssessmentBtn.addEventListener('click', loadAssessmentDashboard);
   if (stopAllAssessmentsBtn) stopAllAssessmentsBtn.addEventListener('click', stopAllAssessments);
   document.querySelectorAll('.assessment-action-btn').forEach((button) => {
