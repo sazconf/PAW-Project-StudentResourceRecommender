@@ -4,15 +4,28 @@ const {
   getRecommendations,
   getSampleResources
 } = require('../utils/recommendationService');
+const {
+  analyzeResource: analyzeResourceInput,
+  validateAnalysisOutput,
+  ResourceAnalysisError,
+  ALLOWED_RESOURCE_TYPES: ANALYSIS_RESOURCE_TYPES
+} = require('../services/resourceAnalysis.service');
+const {
+  discoverResources
+} = require('../services/resourceDiscovery.service');
+const {
+  QueryUnderstandingError
+} = require('../services/queryUnderstanding.service');
 
-const ALLOWED_DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced'];
+const ALLOWED_DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced', 'Unknown'];
 const ALLOWED_RESOURCE_TYPES = [
   'Video Tutorial',
   'Article / Guide',
   'Interactive Lab',
   'Documentation',
   'Book / eBook',
-  'Course'
+  'Course',
+  ...ANALYSIS_RESOURCE_TYPES
 ];
 
 /**
@@ -55,6 +68,8 @@ function validateResourcePayload(body) {
 
   if (!resource_type || typeof resource_type !== 'string' || !resource_type.trim()) {
     errors.push('Resource type is required.');
+  } else if (!ALLOWED_RESOURCE_TYPES.includes(resource_type.trim())) {
+    errors.push(`Resource type must be one of: ${ALLOWED_RESOURCE_TYPES.join(', ')}.`);
   }
 
   if (!url || typeof url !== 'string' || !url.trim()) {
@@ -67,6 +82,75 @@ function validateResourcePayload(body) {
   }
 
   return errors;
+}
+
+/**
+ * Validate and resolve optional AI metadata without implicitly approving it.
+ * Top-level administrator fields always take precedence over generated values.
+ *
+ * @param {Object} body
+ * @returns {{ payload: Object, approvedAnalysis: Object|null, errors: string[] }}
+ */
+function prepareResourcePayload(body) {
+  const payload = body && typeof body === 'object' && !Array.isArray(body)
+    ? { ...body }
+    : {};
+  const analysis = payload.analysis;
+  const errors = [];
+  let approvedAnalysis = null;
+
+  if (analysis !== undefined) {
+    if (!analysis || typeof analysis !== 'object' || Array.isArray(analysis)) {
+      errors.push('Analysis must be an object with status and metadata.');
+    } else if (!['suggested', 'approved'].includes(analysis.status)) {
+      errors.push('Analysis status must be either suggested or approved.');
+    } else {
+      try {
+        const metadata = validateAnalysisOutput(analysis.metadata);
+        if (analysis.status === 'approved') {
+          approvedAnalysis = metadata;
+          if (payload.description === undefined) payload.description = metadata.description;
+          if (payload.subject === undefined) payload.subject = metadata.subject;
+          if (payload.keyword === undefined) payload.keyword = metadata.keywords.join(', ');
+          if (payload.difficulty === undefined) payload.difficulty = metadata.difficulty;
+          if (payload.resource_type === undefined) payload.resource_type = metadata.resource_type;
+        }
+      } catch (error) {
+        errors.push(
+          error instanceof ResourceAnalysisError
+            ? error.message
+            : 'Analysis metadata is invalid.'
+        );
+      }
+    }
+  }
+
+  return { payload, approvedAnalysis, errors };
+}
+
+/**
+ * POST /api/resources/analyze
+ * Analyze a resource without persisting or approving the generated metadata.
+ */
+async function analyzeResource(request, response, next) {
+  try {
+    const analysis = await analyzeResourceInput(request.body);
+    return response.json({
+      status: 'success',
+      data: analysis
+    });
+  } catch (error) {
+    if (error instanceof ResourceAnalysisError) {
+      const statusCode = error.type === 'VALIDATION_ERROR' ? 400 : 502;
+      return response.status(statusCode).json({
+        status: 'error',
+        message: statusCode === 400
+          ? error.message
+          : 'Resource analysis is temporarily unavailable. Please try again later.'
+      });
+    }
+    return next(error);
+  }
 }
 
 /**
@@ -142,7 +226,8 @@ async function getResourceById(request, response, next) {
  */
 async function createResource(request, response, next) {
   try {
-    const errors = validateResourcePayload(request.body);
+    const prepared = prepareResourcePayload(request.body);
+    const errors = [...prepared.errors, ...validateResourcePayload(prepared.payload)];
     if (errors.length > 0) {
       return response.status(400).json({
         status: 'error',
@@ -151,7 +236,7 @@ async function createResource(request, response, next) {
       });
     }
 
-    const { title, subject, keyword, difficulty, resource_type, description, url } = request.body;
+    const { title, subject, keyword, difficulty, resource_type, description, url } = prepared.payload;
 
     // Standardize difficulty capitalization
     const matchedDifficulty =
@@ -166,7 +251,8 @@ async function createResource(request, response, next) {
       difficulty: matchedDifficulty,
       resource_type: resource_type.trim(),
       description: description || '',
-      url: url.trim()
+      url: url.trim(),
+      analysisMetadata: prepared.approvedAnalysis
     });
 
     return response.status(201).json({
@@ -201,7 +287,8 @@ async function updateResource(request, response, next) {
       });
     }
 
-    const errors = validateResourcePayload(request.body);
+    const prepared = prepareResourcePayload(request.body);
+    const errors = [...prepared.errors, ...validateResourcePayload(prepared.payload)];
     if (errors.length > 0) {
       return response.status(400).json({
         status: 'error',
@@ -210,7 +297,7 @@ async function updateResource(request, response, next) {
       });
     }
 
-    const { title, subject, keyword, difficulty, resource_type, description, url } = request.body;
+    const { title, subject, keyword, difficulty, resource_type, description, url } = prepared.payload;
 
     const matchedDifficulty =
       ALLOWED_DIFFICULTIES.find(
@@ -224,7 +311,8 @@ async function updateResource(request, response, next) {
       difficulty: matchedDifficulty,
       resource_type: resource_type.trim(),
       description: description || '',
-      url: url.trim()
+      url: url.trim(),
+      analysisMetadata: prepared.approvedAnalysis
     });
 
     return response.json({
@@ -276,6 +364,30 @@ async function deleteResource(request, response, next) {
  */
 async function getPersonalizedRecommendations(request, response, next) {
   try {
+    const naturalLanguageQuery = request.body && request.body.query;
+    if (naturalLanguageQuery !== undefined) {
+      try {
+        const discovery = await discoverResources(naturalLanguageQuery);
+        return response.json({
+          status: 'ok',
+          personalized: false,
+          source: 'postgresql',
+          query: naturalLanguageQuery.trim(),
+          intent: discovery.intent,
+          resources: discovery.resources,
+          recommendations: discovery.resources
+        });
+      } catch (error) {
+        if (error instanceof QueryUnderstandingError && error.type === 'VALIDATION_ERROR') {
+          return response.status(400).json({
+            status: 'error',
+            message: error.message
+          });
+        }
+        return next(error);
+      }
+    }
+
     const history = request.body && request.body.history;
 
     if (history !== undefined && !Array.isArray(history)) {
@@ -324,6 +436,7 @@ module.exports = {
   getAllResources,
   getProducts: getAllResources, // Alias for backward compatibility
   getResourceById,
+  analyzeResource,
   createResource,
   updateResource,
   deleteResource,

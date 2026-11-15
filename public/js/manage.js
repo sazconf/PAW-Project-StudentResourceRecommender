@@ -27,6 +27,16 @@
   const saveResourceBtn = document.getElementById('saveResourceBtn');
   const saveSpinner = document.getElementById('saveSpinner');
   const saveBtnText = document.getElementById('saveBtnText');
+  const analyzeResourceBtn = document.getElementById('analyzeResourceBtn');
+  const analysisSpinner = document.getElementById('analysisSpinner');
+  const analyzeBtnText = document.getElementById('analyzeBtnText');
+  const analysisError = document.getElementById('analysisError');
+  const analysisReviewSection = document.getElementById('analysisReviewSection');
+  const analysisReviewStatus = document.getElementById('analysisReviewStatus');
+  const analysisStaleMessage = document.getElementById('analysisStaleMessage');
+  const approveAnalysisCheckbox = document.getElementById('approveAnalysisCheckbox');
+  const analysisApprovalHelp = document.getElementById('analysisApprovalHelp');
+  const analysisConfidencePercent = document.getElementById('analysisConfidencePercent');
 
   const deleteModalEl = document.getElementById('deleteModal');
   const deleteModal = new bootstrap.Modal(deleteModalEl);
@@ -37,12 +47,167 @@
 
   let allResources = [];
   let pendingDeleteId = null;
+  let analysisState = {
+    metadata: null,
+    source: null,
+    stale: false,
+    approved: false
+  };
+  let saveInProgress = false;
+  let analysisInProgress = false;
 
   function escapeHtml(value) {
     if (value === null || value === undefined) return '';
     return String(value).replace(/[&<>"']/g, function (char) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[char];
     });
+  }
+
+  function getSourceValues() {
+    return {
+      title: document.getElementById('modalTitle').value.trim(),
+      description: document.getElementById('modalDescription').value.trim(),
+      url: document.getElementById('modalUrl').value.trim()
+    };
+  }
+
+  function getCommaSeparatedValues(value) {
+    return value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+
+  function setSelectValue(select, value) {
+    if (!value) return;
+    const optionExists = Array.from(select.options).some((option) => option.value === value);
+    if (!optionExists) {
+      select.add(new Option(value, value));
+    }
+    select.value = value;
+  }
+
+  function getReviewedMetadata() {
+    return {
+      description: document.getElementById('analysisDescription').value.trim(),
+      subject: document.getElementById('analysisSubject').value.trim(),
+      topics: getCommaSeparatedValues(document.getElementById('analysisTopics').value),
+      keywords: getCommaSeparatedValues(document.getElementById('analysisKeywords').value),
+      difficulty: document.getElementById('analysisDifficulty').value,
+      prerequisites: getCommaSeparatedValues(document.getElementById('analysisPrerequisites').value),
+      resource_type: document.getElementById('analysisResourceType').value,
+      difficulty_reason: document.getElementById('analysisDifficultyReason').value.trim(),
+      confidence: Number(document.getElementById('analysisConfidence').value)
+    };
+  }
+
+  function validateReviewedMetadata(metadata) {
+    if (!metadata.description || !metadata.subject || !metadata.difficulty_reason) {
+      return 'Complete the improved description, subject, and difficulty explanation before approving.';
+    }
+    if (!metadata.topics.length || !metadata.keywords.length) {
+      return 'Add at least one topic and keyword before approving.';
+    }
+    if (!['Beginner', 'Intermediate', 'Advanced', 'Unknown'].includes(metadata.difficulty)) {
+      return 'Select a valid difficulty level before approving.';
+    }
+    if (!['Course', 'Tutorial', 'Article', 'Documentation', 'Video', 'Book', 'Other'].includes(metadata.resource_type)) {
+      return 'Select a valid resource type before approving.';
+    }
+    if (!Number.isFinite(metadata.confidence) || metadata.confidence < 0 || metadata.confidence > 1) {
+      return 'Confidence must be a number between 0 and 1.';
+    }
+    if (metadata.keywords.join(', ').length > 255) {
+      return 'Keywords must be 255 characters or fewer.';
+    }
+    return '';
+  }
+
+  function updateConfidenceDisplay() {
+    const confidence = Number(document.getElementById('analysisConfidence').value);
+    analysisConfidencePercent.textContent =
+      Number.isFinite(confidence) && confidence >= 0 && confidence <= 1
+        ? `${Math.round(confidence * 100)}%`
+        : '—';
+  }
+
+  function setAnalysisStatus(label, statusClass) {
+    analysisReviewStatus.textContent = label;
+    analysisReviewStatus.className = `badge ${statusClass}`;
+  }
+
+  function populateAnalysisReview(metadata, source, options = {}) {
+    document.getElementById('analysisDescription').value = metadata.description || '';
+    document.getElementById('analysisSubject').value = metadata.subject || '';
+    document.getElementById('analysisTopics').value = (metadata.topics || []).join(', ');
+    document.getElementById('analysisKeywords').value = (metadata.keywords || []).join(', ');
+    setSelectValue(document.getElementById('analysisDifficulty'), metadata.difficulty);
+    document.getElementById('analysisPrerequisites').value = (metadata.prerequisites || []).join(', ');
+    setSelectValue(document.getElementById('analysisResourceType'), metadata.resource_type);
+    document.getElementById('analysisDifficultyReason').value = metadata.difficulty_reason || '';
+    document.getElementById('analysisConfidence').value =
+      Number.isFinite(Number(metadata.confidence)) ? Number(metadata.confidence).toFixed(2) : '';
+    updateConfidenceDisplay();
+
+    analysisState = {
+      metadata,
+      source,
+      stale: false,
+      approved: Boolean(options.approved),
+      existingApproved: Boolean(options.existingApproved)
+    };
+    approveAnalysisCheckbox.checked = Boolean(options.approved);
+    approveAnalysisCheckbox.disabled = false;
+    analysisStaleMessage.hidden = true;
+    analysisReviewSection.hidden = false;
+
+    if (options.existingApproved) {
+      setAnalysisStatus('Previously approved', 'bg-success-subtle text-success border border-success-subtle');
+      analysisApprovalHelp.textContent = 'Existing approved metadata will be preserved unless you approve a new reviewed version.';
+    } else {
+      setAnalysisStatus('Suggested', 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+      analysisApprovalHelp.textContent = 'If unchecked, these suggestions will not be saved as approved AI metadata.';
+    }
+  }
+
+  function resetAnalysisReview() {
+    analysisState = {
+      metadata: null,
+      source: null,
+      stale: false,
+      approved: false,
+      existingApproved: false
+    };
+    analysisReviewSection.hidden = true;
+    analysisStaleMessage.hidden = true;
+    analysisError.hidden = true;
+    analysisError.textContent = '';
+    approveAnalysisCheckbox.checked = false;
+    approveAnalysisCheckbox.disabled = false;
+    analysisApprovalHelp.textContent = 'If unchecked, these suggestions will not be saved as approved AI metadata.';
+    setAnalysisStatus('Suggested', 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+  }
+
+  function markAnalysisStaleIfSourceChanged() {
+    if (!analysisState.source || !analysisState.metadata) return;
+    const currentSource = getSourceValues();
+    const changed = ['title', 'description', 'url'].some(
+      (field) => currentSource[field] !== analysisState.source[field]
+    );
+    if (!changed) return;
+
+    analysisState.stale = true;
+    analysisState.approved = false;
+    approveAnalysisCheckbox.checked = false;
+    approveAnalysisCheckbox.disabled = true;
+    analysisStaleMessage.hidden = false;
+    setAnalysisStatus('Stale - analyze again', 'bg-danger-subtle text-danger border border-danger-subtle');
+    analysisApprovalHelp.textContent = 'Source information changed. Run Analyze with AI again before approving.';
+  }
+
+  function showAnalysisError(message) {
+    analysisError.textContent = message;
+    analysisError.hidden = false;
   }
 
   function showAlert(message, type = 'success') {
@@ -184,6 +349,7 @@
     modalFormAlert.textContent = '';
     resourceModalLabel.textContent = 'Add Learning Resource';
     saveBtnText.textContent = 'Save Resource';
+    resetAnalysisReview();
   }
 
   function openEditModal(resource) {
@@ -200,7 +366,101 @@
     document.getElementById('modalUrl').value = resource.url || '';
     document.getElementById('modalDescription').value = resource.description || '';
 
+    if (resource.analysis_status === 'approved') {
+      populateAnalysisReview({
+        description: resource.description || '',
+        subject: resource.subject || '',
+        topics: Array.isArray(resource.topics) ? resource.topics : [],
+        keywords: (resource.keyword || '').split(/,\s*/).filter(Boolean),
+        difficulty: resource.difficulty || 'Unknown',
+        prerequisites: Array.isArray(resource.prerequisites) ? resource.prerequisites : [],
+        resource_type: resource.resource_type || 'Other',
+        difficulty_reason: resource.difficulty_reason || '',
+        confidence: resource.analysis_confidence
+      }, getSourceValues(), { existingApproved: true });
+    }
+
     resourceModal.show();
+  }
+
+  async function analyzeCurrentResource() {
+    if (analysisInProgress) return;
+
+    const source = getSourceValues();
+    if (!source.title || !source.description) {
+      showAnalysisError('Enter a resource title and description before analyzing.');
+      return;
+    }
+
+    analysisInProgress = true;
+    analyzeResourceBtn.disabled = true;
+    analysisSpinner.classList.remove('d-none');
+    analyzeBtnText.textContent = 'Analyzing...';
+    analysisError.hidden = true;
+    analysisError.textContent = '';
+
+    try {
+      const response = await fetch('/api/resources/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(source)
+      });
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(result.message || 'The AI analysis request failed.');
+      }
+      if (!result || result.status !== 'success' || !result.data) {
+        throw new Error('The analysis service returned an unexpected response.');
+      }
+
+      populateAnalysisReview(result.data, source);
+    } catch (error) {
+      console.error('Resource analysis error:', error);
+      showAnalysisError(error.message || 'Could not analyze this resource. Please try again.');
+    } finally {
+      analysisInProgress = false;
+      analyzeResourceBtn.disabled = false;
+      analysisSpinner.classList.add('d-none');
+      analyzeBtnText.textContent = 'Analyze with AI';
+    }
+  }
+
+  function handleReviewEdit() {
+    if (!analysisState.metadata || analysisState.stale || !analysisState.approved) return;
+    analysisState.approved = false;
+    approveAnalysisCheckbox.checked = false;
+    setAnalysisStatus('Edited - approve again', 'bg-warning-subtle text-warning-emphasis border border-warning-subtle');
+    analysisApprovalHelp.textContent = 'The review changed after approval. Approve the edited values again before saving.';
+  }
+
+  function handleApprovalChange() {
+    if (!approveAnalysisCheckbox.checked) {
+      analysisState.approved = false;
+      setAnalysisStatus(
+        analysisState.existingApproved ? 'Previously approved' : 'Suggested',
+        analysisState.existingApproved
+          ? 'bg-success-subtle text-success border border-success-subtle'
+          : 'bg-warning-subtle text-warning-emphasis border border-warning-subtle'
+      );
+      analysisApprovalHelp.textContent = analysisState.existingApproved
+        ? 'Existing approved metadata will be preserved unless you approve a new reviewed version.'
+        : 'If unchecked, these suggestions will not be saved as approved AI metadata.';
+      return;
+    }
+
+    const error = validateReviewedMetadata(getReviewedMetadata());
+    if (error || analysisState.stale) {
+      approveAnalysisCheckbox.checked = false;
+      analysisState.approved = false;
+      showAnalysisError(error || 'Analyze the resource again before approving.');
+      return;
+    }
+
+    analysisState.approved = true;
+    analysisError.hidden = true;
+    setAnalysisStatus('Approved', 'bg-success-subtle text-success border border-success-subtle');
+    analysisApprovalHelp.textContent = 'Approved metadata will be submitted when you save this resource.';
   }
 
   // Event Listeners
@@ -210,6 +470,28 @@
   if (searchInput) searchInput.addEventListener('input', renderTable);
   if (subjectFilter) subjectFilter.addEventListener('change', renderTable);
   if (difficultyFilter) difficultyFilter.addEventListener('change', renderTable);
+  if (analyzeResourceBtn) analyzeResourceBtn.addEventListener('click', analyzeCurrentResource);
+  if (approveAnalysisCheckbox) approveAnalysisCheckbox.addEventListener('change', handleApprovalChange);
+  if (analysisConfidencePercent) {
+    document.getElementById('analysisConfidence').addEventListener('input', updateConfidenceDisplay);
+  }
+  [
+    'analysisDescription',
+    'analysisSubject',
+    'analysisTopics',
+    'analysisKeywords',
+    'analysisDifficulty',
+    'analysisPrerequisites',
+    'analysisResourceType',
+    'analysisDifficultyReason',
+    'analysisConfidence'
+  ].forEach((id) => {
+    document.getElementById(id).addEventListener('input', handleReviewEdit);
+    document.getElementById(id).addEventListener('change', handleReviewEdit);
+  });
+  ['modalTitle', 'modalDescription', 'modalUrl'].forEach((id) => {
+    document.getElementById(id).addEventListener('input', markAnalysisStaleIfSourceChanged);
+  });
 
   // Table action clicks (Edit / Delete)
   tableBody.addEventListener('click', async function (event) {
@@ -276,12 +558,13 @@
   // Form Submission (Add or Edit)
   resourceForm.addEventListener('submit', async function (event) {
     event.preventDefault();
+    if (saveInProgress) return;
     modalFormAlert.classList.add('d-none');
 
     const id = document.getElementById('modalResourceId').value;
     const isEdit = Boolean(id);
 
-    const payload = {
+    const formValues = {
       title: document.getElementById('modalTitle').value.trim(),
       subject: document.getElementById('modalSubject').value.trim(),
       difficulty: document.getElementById('modalDifficulty').value.trim(),
@@ -290,6 +573,33 @@
       url: document.getElementById('modalUrl').value.trim(),
       description: document.getElementById('modalDescription').value.trim()
     };
+    const payload = { ...formValues };
+
+    if (approveAnalysisCheckbox.checked) {
+      if (!analysisState.metadata || analysisState.stale) {
+        modalFormAlert.textContent = 'Analyze the current title and description again before approving metadata.';
+        modalFormAlert.classList.remove('d-none');
+        return;
+      }
+
+      const reviewedMetadata = getReviewedMetadata();
+      const reviewError = validateReviewedMetadata(reviewedMetadata);
+      if (reviewError) {
+        modalFormAlert.textContent = reviewError;
+        modalFormAlert.classList.remove('d-none');
+        return;
+      }
+
+      payload.description = reviewedMetadata.description;
+      payload.subject = reviewedMetadata.subject;
+      payload.keyword = reviewedMetadata.keywords.join(', ');
+      payload.difficulty = reviewedMetadata.difficulty;
+      payload.resource_type = reviewedMetadata.resource_type;
+      payload.analysis = {
+        status: 'approved',
+        metadata: reviewedMetadata
+      };
+    }
 
     // Client-side quick validation
     const missing = [];
@@ -306,6 +616,7 @@
       return;
     }
 
+    saveInProgress = true;
     saveResourceBtn.disabled = true;
     saveSpinner.classList.remove('d-none');
 
@@ -339,6 +650,7 @@
       modalFormAlert.textContent = saveError.message || 'Failed to save resource.';
       modalFormAlert.classList.remove('d-none');
     } finally {
+      saveInProgress = false;
       saveResourceBtn.disabled = false;
       saveSpinner.classList.add('d-none');
     }

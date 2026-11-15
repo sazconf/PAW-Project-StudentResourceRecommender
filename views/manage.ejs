@@ -126,14 +126,14 @@
 
             <div class="col-md-6">
               <label for="modalSubject" class="form-label">Subject <span class="text-danger">*</span></label>
-              <select class="form-select" id="modalSubject" name="subject" required>
-                <option value="">Select subject...</option>
-                <option value="Mathematics">Mathematics</option>
-                <option value="Web Development">Web Development</option>
-                <option value="Programming">Programming</option>
-                <option value="Computer Science">Computer Science</option>
-                <option value="Academic Skills">Academic Skills</option>
-              </select>
+              <input type="text" class="form-control" id="modalSubject" name="subject" list="subjectOptions" required placeholder="e.g. Computer Science" maxlength="100">
+              <datalist id="subjectOptions">
+                <option value="Mathematics"></option>
+                <option value="Web Development"></option>
+                <option value="Programming"></option>
+                <option value="Computer Science"></option>
+                <option value="Academic Skills"></option>
+              </datalist>
             </div>
 
             <div class="col-md-6">
@@ -143,6 +143,7 @@
                 <option value="Beginner">Beginner</option>
                 <option value="Intermediate">Intermediate</option>
                 <option value="Advanced">Advanced</option>
+                <option value="Unknown">Unknown</option>
               </select>
             </div>
 
@@ -156,6 +157,11 @@
                 <option value="Documentation">Documentation</option>
                 <option value="Book / eBook">Book / eBook</option>
                 <option value="Course">Course</option>
+                <option value="Tutorial">Tutorial</option>
+                <option value="Article">Article</option>
+                <option value="Video">Video</option>
+                <option value="Book">Book</option>
+                <option value="Other">Other</option>
               </select>
             </div>
 
@@ -173,6 +179,98 @@
               <label for="modalDescription" class="form-label">Description</label>
               <textarea class="form-control" id="modalDescription" name="description" rows="3" placeholder="Provide a concise description of what the student will learn..."></textarea>
             </div>
+
+            <div class="col-md-12">
+              <div class="ai-analysis-toolbar">
+                <div>
+                  <strong><i class="bi bi-stars me-1" aria-hidden="true"></i>AI resource analysis</strong>
+                  <p class="mb-0 text-muted small">Review suggestions before deciding whether to include them.</p>
+                </div>
+                <button type="button" class="btn btn-outline-primary" id="analyzeResourceBtn">
+                  <span class="spinner-border spinner-border-sm me-1 d-none" id="analysisSpinner" aria-hidden="true"></span>
+                  <span id="analyzeBtnText">Analyze with AI</span>
+                </button>
+              </div>
+              <div id="analysisError" class="alert alert-danger mt-3 mb-0" role="alert" hidden></div>
+            </div>
+
+            <section id="analysisReviewSection" class="col-md-12 analysis-review" aria-labelledby="analysisReviewHeading" hidden>
+              <div class="analysis-review-header">
+                <div>
+                  <span class="eyebrow">AI-GENERATED SUGGESTIONS</span>
+                  <h2 id="analysisReviewHeading">Review metadata before approval</h2>
+                </div>
+                <span id="analysisReviewStatus" class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle" role="status" aria-live="polite">Suggested</span>
+              </div>
+              <p id="analysisStaleMessage" class="alert alert-warning small mb-3" role="status" aria-live="polite" hidden>
+                The source title, description, or URL changed. Analyze again before approving these suggestions.
+              </p>
+              <p class="small text-muted mb-3">These values came from the analysis service and remain editable. Approval is required before they are sent as AI metadata.</p>
+
+              <div class="row g-3">
+                <div class="col-md-12">
+                  <label for="analysisDescription" class="form-label">Improved description</label>
+                  <textarea class="form-control" id="analysisDescription" rows="3"></textarea>
+                </div>
+                <div class="col-md-6">
+                  <label for="analysisSubject" class="form-label">Subject</label>
+                  <input type="text" class="form-control" id="analysisSubject" maxlength="100">
+                </div>
+                <div class="col-md-6">
+                  <label for="analysisDifficulty" class="form-label">Difficulty</label>
+                  <select class="form-select" id="analysisDifficulty">
+                    <option value="Beginner">Beginner</option>
+                    <option value="Intermediate">Intermediate</option>
+                    <option value="Advanced">Advanced</option>
+                    <option value="Unknown">Unknown</option>
+                  </select>
+                </div>
+                <div class="col-md-12">
+                  <label for="analysisTopics" class="form-label">Topics <span class="text-muted fw-normal">(comma-separated)</span></label>
+                  <input type="text" class="form-control" id="analysisTopics" placeholder="e.g. network fundamentals, protocols">
+                </div>
+                <div class="col-md-12">
+                  <label for="analysisKeywords" class="form-label">Keywords <span class="text-muted fw-normal">(comma-separated)</span></label>
+                  <input type="text" class="form-control" id="analysisKeywords" maxlength="255" placeholder="e.g. networking, TCP/IP, protocols">
+                </div>
+                <div class="col-md-12">
+                  <label for="analysisPrerequisites" class="form-label">Prerequisites <span class="text-muted fw-normal">(comma-separated)</span></label>
+                  <input type="text" class="form-control" id="analysisPrerequisites" placeholder="e.g. basic computer literacy">
+                </div>
+                <div class="col-md-6">
+                  <label for="analysisResourceType" class="form-label">Resource type</label>
+                  <select class="form-select" id="analysisResourceType">
+                    <option value="Course">Course</option>
+                    <option value="Tutorial">Tutorial</option>
+                    <option value="Article">Article</option>
+                    <option value="Documentation">Documentation</option>
+                    <option value="Video">Video</option>
+                    <option value="Book">Book</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="col-md-6">
+                  <label for="analysisConfidence" class="form-label">Confidence score</label>
+                  <div class="input-group">
+                    <input type="number" class="form-control" id="analysisConfidence" min="0" max="1" step="0.01">
+                    <span class="input-group-text" id="analysisConfidencePercent">0%</span>
+                  </div>
+                </div>
+                <div class="col-md-12">
+                  <label for="analysisDifficultyReason" class="form-label">Difficulty explanation</label>
+                  <textarea class="form-control" id="analysisDifficultyReason" rows="2" maxlength="1000"></textarea>
+                </div>
+                <div class="col-md-12">
+                  <div class="form-check approval-check">
+                    <input class="form-check-input" type="checkbox" id="approveAnalysisCheckbox">
+                    <label class="form-check-label" for="approveAnalysisCheckbox">
+                      I reviewed these values and approve the metadata for this resource.
+                    </label>
+                  </div>
+                  <div id="analysisApprovalHelp" class="form-text">If unchecked, these suggestions will not be saved as approved AI metadata.</div>
+                </div>
+              </div>
+            </section>
           </div>
         </div>
         <div class="modal-footer bg-light">
