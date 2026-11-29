@@ -44,7 +44,8 @@ npx vitest run --coverage
 
 ### Screenshot 1 — Unit Testing
 
-![Unit Testing Results](./screenshots/unit-testing.png)
+<img width="592" height="348" alt="image" src="https://github.com/user-attachments/assets/122b84bc-0e4a-4c98-aaf6-bb4bccaaf964" />
+
 
 **Command used:**
 
@@ -59,7 +60,8 @@ This screenshot shows the real Vitest execution across all 10 unit test suites u
 
 ### Screenshot 2 — Integration Testing
 
-![Integration Testing Results](./screenshots/integration-testing.png)
+<img width="637" height="162" alt="image" src="https://github.com/user-attachments/assets/b17da7b6-5c0d-47d8-b263-5f015bab43c4" />
+
 
 **Command used:**
 
@@ -76,7 +78,8 @@ This screenshot shows Supertest HTTP integration testing against the live Expres
 
 ### Screenshot 3 — Code Coverage
 
-![Code Coverage Report](./screenshots/code-coverage.png)
+<img width="772" height="925" alt="image" src="https://github.com/user-attachments/assets/997a8267-376f-413b-967a-b18b7a3c7adc" />
+
 
 **Command used:**
 
