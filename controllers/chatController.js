@@ -60,7 +60,7 @@ function escapeRegExp(str) {
   return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function stripUrlsOutsideCode(segment, exactUrls) {
+function stripUrlsOutsideCode(segment, exactUrls, stripAllUrls = false) {
   let cleaned = segment;
 
   // Convert Markdown links [Label](https://...) to readable label text outside code blocks.
@@ -84,6 +84,11 @@ function stripUrlsOutsideCode(segment, exactUrls) {
     cleaned = cleaned.replace(new RegExp(escaped, 'g'), '');
   }
 
+  if (stripAllUrls) {
+    cleaned = cleaned.replace(/\s*\(https?:\/\/[^)\s]+\)/gi, '');
+    cleaned = cleaned.replace(/https?:\/\/[^\s)<>]+/gi, '');
+  }
+
   return cleaned;
 }
 
@@ -97,6 +102,7 @@ function cleanReplyForCardPresentation(reply, recommendedResources = []) {
         .map((r) => (r && typeof r.url === 'string' ? r.url.trim() : ''))
         .filter((u) => /^https?:\/\//i.test(u))
     : [];
+  const stripAllUrls = exactUrls.length === 0;
 
   // Preserve fenced code blocks and inline backtick code spans untouched.
   const parts = reply.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
@@ -105,7 +111,7 @@ function cleanReplyForCardPresentation(reply, recommendedResources = []) {
       if (index % 2 === 1) {
         return part;
       }
-      return stripUrlsOutsideCode(part, exactUrls);
+      return stripUrlsOutsideCode(part, exactUrls, stripAllUrls);
     })
     .join('');
 
@@ -120,8 +126,8 @@ async function handleChat(req, res, next) {
     const { message, history } = req.body;
     const sanitizedHistory = sanitizeHistory(history);
 
-    // ── Step 1: Guardrails — check safety and intent ──────────────────
-    const guardrailResult = await checkSSRQuestion(message);
+    // ── Step 1: Guardrails — check safety and strict SSR intent ───────
+    const guardrailResult = await checkSSRQuestion(message, sanitizedHistory);
 
     if (!guardrailResult.allowed) {
       return res.status(400).json({
@@ -146,20 +152,15 @@ async function handleChat(req, res, next) {
       });
     }
 
-    if (guardrailResult.directReply) {
-      return res.json({
-        success: true,
-        reply: guardrailResult.directReply,
-        recommendedResources: [],
-        resources: []
-      });
-    }
-
-    // ── Step 2: Context retrieval from database (only when needed) ────
+    // ── Step 2: Context retrieval from backend database / app context ─
     const shouldFetchResources = guardrailResult.shouldFetchResources !== false;
-    const contextResult = shouldFetchResources
-      ? await getSSRContext(message)
-      : { success: true, context: '', resources: [], recommendedResources: [] };
+    const contextResult =
+      shouldFetchResources || guardrailResult.intent === 'app_help'
+        ? await getSSRContext(message, {
+            intent: guardrailResult.intent,
+            history: sanitizedHistory
+          })
+        : { success: true, context: '', resources: [], recommendedResources: [] };
 
     if (!contextResult.success) {
       return res.status(500).json({
@@ -173,20 +174,24 @@ async function handleChat(req, res, next) {
     // ── Step 3: Get system instruction ────────────────────────────────
     const systemInstruction = getSSRSystemInstruction();
 
-    // ── Step 4: Generate Gemini response ──────────────────────────────
+    // ── Step 4: Generate Gemini response (low temperature for grounding) ─
     let reply;
     try {
       reply = await generateGeminiResponse({
         message,
         systemInstruction,
         context: contextResult.context,
-        history: sanitizedHistory
+        history: sanitizedHistory,
+        temperature: 0.2
       });
     } catch (geminiError) {
       console.error('Chat controller — Gemini API error:', geminiError.message);
-      return res.status(502).json({
+      const isTimeout = geminiError && (geminiError.type === 'TIMEOUT_ERROR' || geminiError.status === 504);
+      return res.status(isTimeout ? 504 : 502).json({
         success: false,
-        reply: 'The AI service is temporarily unavailable. Please try again later.',
+        reply: isTimeout
+          ? 'The AI service took too long to respond. Please try again later.'
+          : 'The AI service is temporarily unavailable. Please try again later.',
         recommendedResources: [],
         resources: []
       });
@@ -219,5 +224,6 @@ async function handleChat(req, res, next) {
 }
 
 module.exports = {
-  handleChat
+  handleChat,
+  cleanReplyForCardPresentation
 };

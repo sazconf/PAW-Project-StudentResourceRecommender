@@ -133,6 +133,13 @@
       }
 
       if (!response.ok) {
+        if (response.status === 400 && payload && payload.success === false &&
+            typeof payload.reply === 'string' && payload.reply.trim()) {
+          addMessage(payload.reply, 'assistant-message-ai');
+          input.value = '';
+          status.hidden = true;
+          return;
+        }
         const errorMessage = typeof payload.message === 'string'
           ? payload.message
           : typeof payload.reply === 'string' ? payload.reply : 'The request could not be completed.';

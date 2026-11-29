@@ -16,6 +16,8 @@
 
 const { createGeminiClient } = require('../config/gemini');
 
+const DEFAULT_TIMEOUT_MS = Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '25000', 10) || 25000;
+
 /**
  * Generate a text response from the Gemini API.
  *
@@ -26,12 +28,21 @@ const { createGeminiClient } = require('../config/gemini');
  * @param {string} [params.context]          — Application context such as relevant resources
  *                                              (provided by the calling component, e.g. Member 2).
  * @param {Array<{role: string, text: string}>} [params.history] — Optional recent conversation turns.
+ * @param {number} [params.temperature]     — Optional sampling temperature (0..2).
+ * @param {number} [params.timeoutMs]       — Optional API timeout in milliseconds.
  * @returns {Promise<string>} The generated text response from Gemini.
  *
  * @throws {Error} With descriptive messages for configuration, authentication,
- *                 rate-limit, network, or empty-response issues.
+ *                 rate-limit, timeout, network, or empty-response issues.
  */
-async function generateGeminiResponse({ message, systemInstruction, context, history = [] }) {
+async function generateGeminiResponse({
+  message,
+  systemInstruction,
+  context,
+  history = [],
+  temperature,
+  timeoutMs
+}) {
   // ── 1. Validate input ──────────────────────────────────────────────
   if (!message || typeof message !== 'string' || message.trim() === '') {
     throw new Error('Message is required and must be a non-empty string.');
@@ -83,11 +94,16 @@ async function generateGeminiResponse({ message, systemInstruction, context, his
       : userContent;
 
   // ── 4. Build the request configuration ─────────────────────────────
+  const resolvedTemperature =
+    Number.isFinite(temperature) && temperature >= 0 && temperature <= 2
+      ? temperature
+      : 0.7;
+
   const requestConfig = {
     model,
     contents,
     config: {
-      temperature: 0.7,
+      temperature: resolvedTemperature,
       topP: 0.9,
       maxOutputTokens: 2048
     }
@@ -98,12 +114,33 @@ async function generateGeminiResponse({ message, systemInstruction, context, his
     requestConfig.config.systemInstruction = systemInstruction.trim();
   }
 
-  // ── 5. Call the Gemini API ─────────────────────────────────────────
+  // ── 5. Call the Gemini API with timeout guard ──────────────────────
+  const effectiveTimeoutMs =
+    Number.isFinite(timeoutMs) && timeoutMs > 0 ? timeoutMs : DEFAULT_TIMEOUT_MS;
+  let timeoutId;
   let response;
   try {
-    response = await ai.models.generateContent(requestConfig);
+      const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        const timeoutError = new Error(
+          'The Gemini API request timed out. Please try again later.'
+        );
+        timeoutError.type = 'TIMEOUT_ERROR';
+        timeoutError.status = 504;
+        reject(timeoutError);
+      }, effectiveTimeoutMs);
+    });
+
+    response = await Promise.race([
+      ai.models.generateContent(requestConfig),
+      timeoutPromise
+    ]);
   } catch (err) {
     throw classifyApiError(err);
+  } finally {
+    if (timeoutId) {
+      clearTimeout(timeoutId);
+    }
   }
 
   // ── 6. Extract and validate the response text ─────────────────────
@@ -127,6 +164,10 @@ async function generateGeminiResponse({ message, systemInstruction, context, his
  * @returns {Error}   — A classified error with a `type` property.
  */
 function classifyApiError(err) {
+  if (err && err.type === 'TIMEOUT_ERROR') {
+    return err;
+  }
+
   const errorMessage = (err.message || '').toLowerCase();
   const statusCode = err.status || err.statusCode || err.code;
 
@@ -224,6 +265,7 @@ function classifyApiError(err) {
 }
 
 module.exports = {
-  generateGeminiResponse
+  generateGeminiResponse,
+  DEFAULT_TIMEOUT_MS
 };
 

@@ -120,6 +120,73 @@ async function runUnitTests() {
   const geminiService = require('../services/gemini.service');
 
   assert(typeof geminiService.generateGeminiResponse === 'function', 'generateGeminiResponse is a function');
+  assert(typeof geminiService.DEFAULT_TIMEOUT_MS === 'number' && geminiService.DEFAULT_TIMEOUT_MS > 0, 'DEFAULT_TIMEOUT_MS is a positive number');
+
+  // ── Test 6: Temperature separation and API timeout guard (mocked) ──
+  console.log('\n[6] Temperature forwarding and API timeout handling');
+  const geminiConfigPath = require.resolve('../config/gemini');
+  const geminiServicePath = require.resolve('../services/gemini.service');
+  const savedKeyForMock = process.env.GEMINI_API_KEY;
+  try {
+    process.env.GEMINI_API_KEY = 'mock-timeout-test-key';
+    delete require.cache[geminiConfigPath];
+    delete require.cache[geminiServicePath];
+    const configMod = require('../config/gemini');
+    let capturedConfig = null;
+    let shouldStall = false;
+    configMod.createGeminiClient = () => ({
+      model: 'gemini-3.5-flash-lite',
+      ai: {
+        models: {
+          generateContent: (reqConfig) => {
+            capturedConfig = reqConfig;
+            if (shouldStall) {
+              return new Promise(() => {});
+            }
+            return Promise.resolve({ text: 'Grounded SSR reply.' });
+          }
+        }
+      }
+    });
+    const { generateGeminiResponse: genMock } = require('../services/gemini.service');
+
+    const okText = await genMock({
+      message: 'Recommend SQL resources',
+      systemInstruction: 'SSR_SYSTEM',
+      context: 'CONTEXT_DATA',
+      temperature: 0.2
+    });
+    assert(
+      okText === 'Grounded SSR reply.' &&
+        capturedConfig.config.temperature === 0.2 &&
+        capturedConfig.config.systemInstruction === 'SSR_SYSTEM' &&
+        capturedConfig.contents.includes('CONTEXT_DATA'),
+      'Forwards low temperature and keeps systemInstruction separate from contents'
+    );
+
+    shouldStall = true;
+    let timeoutCaught = null;
+    try {
+      await genMock({
+        message: 'Recommend SQL resources',
+        timeoutMs: 25
+      });
+    } catch (err) {
+      timeoutCaught = err;
+    }
+    assert(
+      timeoutCaught && timeoutCaught.type === 'TIMEOUT_ERROR' && timeoutCaught.status === 504,
+      'Rejects stalled Gemini API call with TIMEOUT_ERROR (504)'
+    );
+  } finally {
+    if (savedKeyForMock === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = savedKeyForMock;
+    }
+    delete require.cache[geminiConfigPath];
+    delete require.cache[geminiServicePath];
+  }
 
   // ── Summary ────────────────────────────────────────────────────────
   console.log('\n========================================');
