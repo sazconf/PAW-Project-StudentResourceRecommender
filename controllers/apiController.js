@@ -61,7 +61,7 @@ function receiveImportFile(request, response, next) {
  */
 function validateResourcePayload(body) {
   const errors = [];
-  const { title, subject, keyword, difficulty, resource_type, url } = body || {};
+  const { title, subject, keyword, difficulty, resource_type, url, description } = body || {};
 
   if (!title || typeof title !== 'string' || !title.trim()) {
     errors.push('Title is required and must be non-empty.');
@@ -98,12 +98,29 @@ function validateResourcePayload(body) {
     errors.push(`Resource type must be one of: ${ALLOWED_RESOURCE_TYPES.join(', ')}.`);
   }
 
+  if (description !== undefined && description !== null) {
+    if (typeof description !== 'string') {
+      errors.push('Description must be a string.');
+    } else if (description.trim().length > 5000) {
+      errors.push('Description must be at most 5000 characters.');
+    }
+  }
+
   if (!url || typeof url !== 'string' || !url.trim()) {
     errors.push('Resource URL is required.');
   } else {
     const trimmedUrl = url.trim();
-    if (!/^https?:\/\/.+/i.test(trimmedUrl)) {
-      errors.push('Resource URL must be a valid HTTP or HTTPS address.');
+    if (trimmedUrl.length > 2048) {
+      errors.push('Resource URL must be at most 2048 characters.');
+    } else {
+      try {
+        const parsedUrl = new URL(trimmedUrl);
+        if (!['http:', 'https:'].includes(parsedUrl.protocol)) {
+          errors.push('Resource URL must be a valid HTTP or HTTPS address.');
+        }
+      } catch (_err) {
+        errors.push('Resource URL must be a valid HTTP or HTTPS address.');
+      }
     }
   }
 
@@ -284,14 +301,23 @@ async function getResourceStats(request, response, next) {
   }
 }
 
+function parsePositiveResourceId(rawId) {
+  const normalized = String(rawId || '').trim();
+  if (!/^\d+$/.test(normalized)) {
+    return null;
+  }
+  const id = Number(normalized);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 /**
  * GET /api/resources/:id
  * Retrieve a single resource by ID.
  */
 async function getResourceById(request, response, next) {
   try {
-    const id = parseInt(request.params.id, 10);
-    if (isNaN(id) || id <= 0) {
+    const id = parsePositiveResourceId(request.params.id);
+    if (id === null) {
       return response.status(400).json({
         status: 'error',
         message: 'Invalid resource ID. Must be a positive integer.'
@@ -363,8 +389,8 @@ async function createResource(request, response, next) {
  */
 async function updateResource(request, response, next) {
   try {
-    const id = parseInt(request.params.id, 10);
-    if (isNaN(id) || id <= 0) {
+    const id = parsePositiveResourceId(request.params.id);
+    if (id === null) {
       return response.status(400).json({
         status: 'error',
         message: 'Invalid resource ID. Must be a positive integer.'
@@ -423,8 +449,8 @@ async function updateResource(request, response, next) {
  */
 async function deleteResource(request, response, next) {
   try {
-    const id = parseInt(request.params.id, 10);
-    if (isNaN(id) || id <= 0) {
+    const id = parsePositiveResourceId(request.params.id);
+    if (id === null) {
       return response.status(400).json({
         status: 'error',
         message: 'Invalid resource ID. Must be a positive integer.'

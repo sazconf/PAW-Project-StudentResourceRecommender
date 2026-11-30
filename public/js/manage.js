@@ -170,6 +170,16 @@ if (typeof document !== 'undefined') (function () {
     });
   }
 
+  function safeExternalUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return '#';
+    try {
+      const parsed = new URL(rawUrl, window.location.origin);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '#';
+    } catch (_error) {
+      return '#';
+    }
+  }
+
   function getSourceValues() {
     return {
       title: document.getElementById('modalTitle').value.trim(),
@@ -470,7 +480,7 @@ if (typeof document !== 'undefined') (function () {
           <td><span class="badge ${res.analysis_status === 'approved' ? 'bg-success-subtle text-success border border-success-subtle' : 'bg-secondary-subtle text-secondary border'}">${escapeHtml(res.analysis_status === 'approved' ? 'Approved' : 'Unassessed')}</span></td>
           <td><small class="text-muted">${res.created_at ? escapeHtml(new Date(res.created_at).toLocaleDateString()) : '—'}</small></td>
           <td>
-            <a href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Open external link">
+            <a href="${escapeHtml(safeExternalUrl(res.url))}" target="_blank" rel="noopener noreferrer" class="btn btn-outline-secondary btn-sm" title="Open external link">
               <i class="bi bi-box-arrow-up-right"></i>
             </a>
           </td>

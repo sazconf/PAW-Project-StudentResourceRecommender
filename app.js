@@ -5,6 +5,7 @@ const session = require('express-session');
 const path = require('path');
 const requestLogger = require('./middlewares/requestLogger');
 const errorHandler = require('./middlewares/errorHandler');
+const securityHeaders = require('./middlewares/securityHeaders');
 const webRoutes = require('./routes/webRoutes');
 const apiRoutes = require('./routes/apiRoutes');
 const chatRoutes = require('./routes/chatRoutes');
@@ -15,8 +16,10 @@ const { startAssessmentWorker } = require('./services/assessmentWorker.service')
 const app = express();
 const port = process.env.PORT || 3000;
 
+app.disable('x-powered-by');
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+app.use(securityHeaders);
 
 app.use(session({
   secret: process.env.SESSION_SECRET || require('crypto').randomBytes(32).toString('hex'),
