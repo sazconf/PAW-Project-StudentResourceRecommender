@@ -16,18 +16,18 @@ classDiagram
 
   class ExpressApp {
     <<ExpressApp>>
-    +disable("x-powered-by")
+    +disable(xPoweredBy)
     +use(securityHeaders)
     +use(session)
     +use(ensureCsrfToken)
-    +use(express.json({ limit: "16kb" }))
-    +use(express.urlencoded({ extended: true }))
-    +use(express.static("public"))
+    +use(expressJson16kb)
+    +use(expressUrlencoded)
+    +use(expressStaticPublic)
     +use(requestLogger)
-    +use("/admin", authRoutes)
-    +use("/", webRoutes)
-    +use("/api", apiRoutes)
-    +use("/api", chatRoutes)
+    +use(adminPath, authRoutes)
+    +use(rootPath, webRoutes)
+    +use(apiPath, apiRoutes)
+    +use(apiPath, chatRoutes)
     +use(errorHandler)
   }
 
@@ -35,8 +35,8 @@ classDiagram
     <<MiddlewareModule>>
     +CONTENT_SECURITY_POLICY : string
     +securityHeaders(req, res, next) void
-    %% Note: includes 'unsafe-inline' for layoutEnd.ejs ssrFetch & inline styles
   }
+  note for securityHeaders "CSP allows unsafe-inline for layoutEnd.ejs ssrFetch and manage.ejs styles"
 
   class authMiddleware {
     <<MiddlewareModule>>
