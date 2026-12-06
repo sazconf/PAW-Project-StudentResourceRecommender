@@ -304,7 +304,7 @@ sequenceDiagram
   ApiC->>ApiC: prepareResourcePayload() + validateResourcePayload()
   ApiC->>ApiC: Canonicalize difficulty (e.g. "  beginner  " -> "Beginner")
   ApiC->>Model: ResourceModel.create({ title, ..., description, url, analysisMetadata })
-  Model->>Model: Trim string fields (preserving literal text like &lt;b&gt;tes&lt;/b&gt;)
+  Model->>Model: Trim string fields (preserving literal HTML tag text)
   Model->>DB: INSERT INTO resources (...) VALUES ($1..$12::varchar, ...) RETURNING *
   DB-->>Model: Created row
   Model-->>ApiC: Created resource object
@@ -347,7 +347,7 @@ sequenceDiagram
   ApiC-->>Spec: HTTP 200 [] (asserts 1 DB call, ILIKE $1, params == ["%' OR '1'='1%"])
 
   %% SQL Injection Verification (Paginated & Sort Injection)
-  Spec->>Agent: GET /api/resources?page=1&limit=12&search=' OR '1'='1&sort=id DESC; DROP TABLE resources; --
+  Spec->>Agent: GET /api/resources?page=1&limit=12&search=' OR '1'='1&sort=injected_drop_clause
   Agent->>ApiC: page/limit present -> call ResourceModel.findPage(pageFilters)
   ApiC->>Model: ResourceModel.findPage(pageFilters)
   Model->>MockDB: Call 1: SELECT COUNT(*) AS total ... ILIKE $1 (["%' OR '1'='1%"])
@@ -359,13 +359,13 @@ sequenceDiagram
 
   %% Validation & ID Bypass Verification
   Spec->>Agent: GET /api/resources/1%3BDROP
-  Agent->>ApiC: parsePositiveResourceId("1;DROP") fails /^\d+$/ check
+  Agent->>ApiC: parsePositiveResourceId("1%3BDROP") fails /^\d+$/ check
   ApiC-->>Spec: HTTP 400 { status: "error", message } (MockDB not called)
 
   %% HTML Escaping & XSS Verification
-  Spec->>Agent: GET /resources?keyword=&lt;b&gt;apa+gitu&lt;/b&gt;&subject=&lt;img src=x onerror=alert(1)&gt;
+  Spec->>Agent: GET /resources with encoded HTML and img-onerror query payloads
   Agent->>WebC: renderResourcesPage() escapes query params in views/resources.ejs
-  WebC-->>Spec: HTTP 200 HTML with &lt;b&gt;apa gitu&lt;/b&gt; & &lt;img src=x onerror=alert(1)&gt; (no DB query in SSR view)
+  WebC-->>Spec: HTTP 200 HTML with escaped entities (no DB query in SSR view)
   Spec->>Agent: GET /assistant
   WebC-->>Spec: HTTP 200 with Content-Security-Policy, nosniff, DENY, no X-Powered-By
 ```
