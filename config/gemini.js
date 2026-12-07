@@ -11,8 +11,16 @@
 
 const { GoogleGenAI } = require('@google/genai');
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const GEMINI_MODEL = process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+
+function getGeminiApiKey() {
+  return process.env.GEMINI_API_KEY;
+}
+
+function getGeminiModel() {
+  return process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL;
+}
 
 /**
  * Validate that the API key is present and non-empty.
@@ -20,7 +28,8 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
  * fails fast during startup rather than at request time.
  */
 function validateConfig() {
-  if (!GEMINI_API_KEY || GEMINI_API_KEY.trim() === '') {
+  const apiKey = getGeminiApiKey();
+  if (!apiKey || apiKey.trim() === '') {
     throw new Error(
       'GEMINI_API_KEY is not set. ' +
       'Please add a valid Gemini API key to your .env file. ' +
@@ -38,16 +47,20 @@ function validateConfig() {
 function createGeminiClient() {
   validateConfig();
 
-  const ai = new GoogleGenAI({ apiKey: GEMINI_API_KEY });
+  const apiKey = getGeminiApiKey();
+  const model = getGeminiModel();
+  const ai = new GoogleGenAI({ apiKey });
 
   return {
     ai,
-    model: GEMINI_MODEL
+    model
   };
 }
 
 module.exports = {
   createGeminiClient,
   validateConfig,
+  getGeminiApiKey,
+  getGeminiModel,
   GEMINI_MODEL
 };

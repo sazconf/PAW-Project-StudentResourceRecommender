@@ -17,6 +17,11 @@
 const { createGeminiClient } = require('../config/gemini');
 
 const DEFAULT_TIMEOUT_MS = Number.parseInt(process.env.GEMINI_TIMEOUT_MS || '25000', 10) || 25000;
+let lastUsageMetadata = null;
+
+function getLastUsageMetadata() {
+  return lastUsageMetadata ? { ...lastUsageMetadata } : null;
+}
 
 /**
  * Generate a text response from the Gemini API.
@@ -144,6 +149,7 @@ async function generateGeminiResponse({
   }
 
   // ── 6. Extract and validate the response text ─────────────────────
+  lastUsageMetadata = response?.usageMetadata || null;
   const text = response?.text;
 
   if (!text || typeof text !== 'string' || text.trim() === '') {
@@ -266,6 +272,7 @@ function classifyApiError(err) {
 
 module.exports = {
   generateGeminiResponse,
+  getLastUsageMetadata,
   DEFAULT_TIMEOUT_MS
 };
 

@@ -186,12 +186,38 @@ async function handleChat(req, res, next) {
       });
     } catch (geminiError) {
       console.error('Chat controller — Gemini API error:', geminiError.message);
-      const isTimeout = geminiError && (geminiError.type === 'TIMEOUT_ERROR' || geminiError.status === 504);
-      return res.status(isTimeout ? 504 : 502).json({
+      const errorType = geminiError && geminiError.type ? geminiError.type : 'API_ERROR';
+      if (errorType === 'CONFIGURATION_ERROR') {
+        return res.status(503).json({
+          success: false,
+          errorType: 'CONFIGURATION_ERROR',
+          reply: 'The AI service is not configured yet. Please contact the administrator.',
+          recommendedResources: [],
+          resources: []
+        });
+      }
+      if (errorType === 'RATE_LIMIT_ERROR') {
+        return res.status(502).json({
+          success: false,
+          errorType: 'RATE_LIMIT_ERROR',
+          reply: 'The AI service quota or rate limit has been reached. Please try again later.',
+          recommendedResources: [],
+          resources: []
+        });
+      }
+      if (errorType === 'TIMEOUT_ERROR' || geminiError?.status === 504) {
+        return res.status(504).json({
+          success: false,
+          errorType: 'TIMEOUT_ERROR',
+          reply: 'The AI service took too long to respond. Please try again later.',
+          recommendedResources: [],
+          resources: []
+        });
+      }
+      return res.status(502).json({
         success: false,
-        reply: isTimeout
-          ? 'The AI service took too long to respond. Please try again later.'
-          : 'The AI service is temporarily unavailable. Please try again later.',
+        errorType,
+        reply: 'The AI service is temporarily unavailable. Please try again later.',
         recommendedResources: [],
         resources: []
       });
