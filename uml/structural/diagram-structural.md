@@ -6,7 +6,7 @@ This document describes the static module architecture, component boundaries, re
 
 ---
 
-## 1. Class and Module Diagram
+## 1.1 Class and Module Diagram
 
 **Purpose:** Maps SSR's core CommonJS modules, classes, key exported functions/methods, security utilities, and PostgreSQL persistence entities using accurate JavaScript module stereotypes rather than invented OOP classes.
 
@@ -303,7 +303,97 @@ classDiagram
 
 ---
 
-## 2. Component Diagram
+## 1.2 Object Diagram
+
+**Purpose:** Captures a concrete runtime snapshot of SSR domain objects, session state, PostgreSQL entity rows, and assessment queue instances during an active AI chat lookup and completed metadata assessment—complementing the abstract module structure in Section 1.1 above.
+
+```mermaid
+classDiagram
+  direction TB
+
+  class chatReq1["chatReq1 : ChatRequest"] {
+    <<Object>>
+    +message = Recommend beginner Python courses
+    +historyTurns = 0
+  }
+
+  class guardResult1["guardResult1 : GuardrailDecision"] {
+    <<Object>>
+    +allowed = true
+    +intent = resource_lookup
+    +shouldFetchResources = true
+  }
+
+  class intent1["intent1 : LearningIntent"] {
+    <<Object>>
+    +source = gemini
+    +subject = Programming
+    +difficulty = Beginner
+    +keywords = python, programming
+  }
+
+  class resource101["resource101 : Resource"] {
+    <<Object>>
+    +id = 101
+    +title = Python for Everybody
+    +subject = Programming
+    +difficulty = Beginner
+    +resource_type = Course
+    +analysis_status = approved
+    +analysis_confidence = 0.94
+    +assessment_version = 1
+  }
+
+  class chatResp1["chatResp1 : ChatResponse"] {
+    <<Object>>
+    +success = true
+    +recommendedCount = 5
+    +promptTokenCount = 1388
+    +totalTokenCount = 1618
+  }
+
+  class adminSession1["adminSession1 : ExpressSession"] {
+    <<Object>>
+    +adminUser = admin
+    +csrfToken = 64-hex-token
+    +cookieHttpOnly = true
+    +cookieSameSite = lax
+  }
+
+  class job42["job42 : AssessmentJob"] {
+    <<Object>>
+    +id = 42
+    +resource_id = 101
+    +assessment_type = resource_metadata
+    +status = completed
+    +attempt_count = 1
+    +max_attempts = 3
+    +requested_by = admin
+    +cancellation_requested = false
+  }
+
+  class queueCtrl1["queueCtrl1 : AssessmentQueueControl"] {
+    <<Object>>
+    +id = 1
+    +paused = false
+    +stop_reason = null
+  }
+
+  chatReq1 -- guardResult1 : validated by checkSSRQuestion
+  guardResult1 -- intent1 : interpreted for search
+  intent1 -- resource101 : matches PostgreSQL catalog row
+  resource101 -- chatResp1 : included in recommendedResources
+  adminSession1 -- job42 : enqueued by authenticated admin
+  job42 -- resource101 : assesses resource id 101
+  queueCtrl1 -- job42 : governs worker claiming
+```
+
+### Runtime Object Snapshot Notes
+- **How it complements the Class and Module Diagram:** While Section 1.1 models SSR's static modules, classes (`ResourceModel`, `AssessmentJobModel`), and method signatures, this Object Diagram illustrates concrete named instances (`objectName : Type`) and attribute values populated during runtime execution—grounded directly against [`database/schema.sql`](../../database/schema.sql), [`controllers/chatController.js`](../../controllers/chatController.js), and [`services/gemini.service.js`](../../services/gemini.service.js).
+
+---
+
+## 1.3 Component Diagram
 
 **Purpose:** Illustrates SSR's runtime components across the browser client, Express HTTP/middleware tier, business services, models, PostgreSQL, Google Gemini API, and the isolated Vitest/Supertest security testing layer.
 
@@ -419,7 +509,60 @@ flowchart TB
 
 ---
 
-## 3. Package Diagram
+## 1.4 Deployment Diagram
+
+**Purpose:** Depicts the runtime deployment topology and explicitly separates live external runtime dependencies (PostgreSQL and Google Gemini API) from the isolated local testing environment used by Vitest/Supertest and headless browser verification.
+
+```mermaid
+flowchart LR
+  subgraph UserNode["Client Node (Student / Admin Browser)"]
+    Browser["Web Browser\n- Renders EJS HTML\n- Executes public/js/*.js + ssrFetch\n- Persists history in localStorage"]
+  end
+
+  subgraph CDNNode["Public CDN"]
+    JsDelivr["cdn.jsdelivr.net\nBootstrap 5.3.3 JS/CSS & Bootstrap Icons\n(Allowed by CSP script-src, style-src, font-src)"]
+  end
+
+  subgraph AppNode["Application Server Node (Node.js Runtime)"]
+    ExpressSrv["Node.js Process (node app.js)\nExpress 5 HTTP Server (PORT=3000)\n- securityHeaders + session + CSRF\n- SSR EJS Engine & Static Assets\n- REST & Chat Controllers"]
+    Worker["In-Process Worker\nassessmentWorker.service.js\n(Polls assessment queue, concurrency <= 3)"]
+    ExpressSrv --- Worker
+  end
+
+  subgraph DBNode["PostgreSQL Server Node"]
+    Postgres[("PostgreSQL (Port 5432)\nDatabase: student_resource_recommender\nTables:\n- resources\n- resource_assessment_jobs\n- assessment_queue_control")]
+  end
+
+  subgraph CloudAI["External Cloud Service"]
+    GeminiCloud["Google Gemini API (HTTPS)\nModel: process.env.GEMINI_MODEL\n(default fallback: gemini-3.5-flash-lite in config/gemini.js)\nSDK: @google/genai"]
+  end
+
+  subgraph TestNode["Isolated Test & Verification Environment (NODE_ENV=test)"]
+    TestRunner["Vitest v5.1.2 + Supertest + Edge CDP\n(npx vitest run --coverage)"]
+    Mocks["tests/setup/test-setup.js\n- MockGoogleGenAI replaces @google/genai\n- vi.spyOn(db.pool) blocks live DB writes"]
+    TestRunner --- Mocks
+  end
+
+  Browser <-->|"HTTP / HTTPS\nCookies (httpOnly, sameSite=lax) + X-CSRF-Token"| ExpressSrv
+  Browser <-->|"HTTPS (CDN Assets)"| CDNNode
+  ExpressSrv <-->|"TCP 5432 / pg.Pool (max 20)\nParameterized SQL $1..$N"| Postgres
+  Worker <-->|"TCP 5432 / FOR UPDATE SKIP LOCKED"| Postgres
+  ExpressSrv <-->|"HTTPS / API Key Auth\n(Chat & Query Understanding)"| GeminiCloud
+  Worker <-->|"HTTPS / API Key Auth\n(Batch Resource Analysis)"| GeminiCloud
+  TestRunner -.->|"In-process Express app requests\n(Zero live DB / Gemini calls)"| ExpressSrv
+```
+
+### Runtime & CSP Security Notes
+- **Content Security Policy Scope & Limitations:** [`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) currently configures:
+  - `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
+  - `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
+  - Plus `default-src 'self'`, `font-src 'self' https://cdn.jsdelivr.net data:`, `img-src 'self' data: https:`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, and `form-action 'self'`.
+  - Because `'unsafe-inline'` is present in both `script-src` and `style-src` (required for the inline `window.ssrFetch` CSRF helper in [`views/partials/layoutEnd.ejs`](../../views/partials/layoutEnd.ejs#L5-L15) and inline `style="..."` attributes in [`views/manage.ejs`](../../views/manage.ejs)), this policy acts as a **baseline defense** rather than a strict nonce/hash CSP. Strict XSS defense therefore depends on server-side validation, EJS `<%= %>` escaping, `escapeHtml()`, `safeExternalUrl()`, and `message.textContent`.
+- **Database & AI Isolation in Automated Tests:** During `npm run test:all` / `npx vitest run --coverage`, [`tests/setup/test-setup.js`](../../tests/setup/test-setup.js) intercepts `@google/genai` in Node's `require.cache` and stubs `db.pool.query` / `db.pool.connect` to throw if any test forgets to provide a mock, protecting both the PostgreSQL development database and Gemini API quota.
+
+---
+
+## Appendix: Package Diagram
 
 **Purpose:** Shows the actual directory structure and `require()` dependency flow between packages in the repository without adding hypothetical layers.
 
@@ -463,148 +606,3 @@ flowchart LR
   PkgTests -.-> PkgModel
   PkgTests -.-> PkgMW
 ```
-
----
-
-## 4. Deployment Diagram
-
-**Purpose:** Depicts the runtime deployment topology and explicitly separates live external runtime dependencies (PostgreSQL and Google Gemini API) from the isolated local testing environment used by Vitest/Supertest and headless browser verification.
-
-```mermaid
-flowchart LR
-  subgraph UserNode["Client Node (Student / Admin Browser)"]
-    Browser["Web Browser\n- Renders EJS HTML\n- Executes public/js/*.js + ssrFetch\n- Persists history in localStorage"]
-  end
-
-  subgraph CDNNode["Public CDN"]
-    JsDelivr["cdn.jsdelivr.net\nBootstrap 5.3.3 JS/CSS & Bootstrap Icons\n(Allowed by CSP script-src, style-src, font-src)"]
-  end
-
-  subgraph AppNode["Application Server Node (Node.js Runtime)"]
-    ExpressSrv["Node.js Process (node app.js)\nExpress 5 HTTP Server (PORT=3000)\n- securityHeaders + session + CSRF\n- SSR EJS Engine & Static Assets\n- REST & Chat Controllers"]
-    Worker["In-Process Worker\nassessmentWorker.service.js\n(Polls assessment queue, concurrency <= 3)"]
-    ExpressSrv --- Worker
-  end
-
-  subgraph DBNode["PostgreSQL Server Node"]
-    Postgres[("PostgreSQL (Port 5432)\nDatabase: student_resource_recommender\nTables:\n- resources\n- resource_assessment_jobs\n- assessment_queue_control")]
-  end
-
-  subgraph CloudAI["External Cloud Service"]
-    GeminiCloud["Google Gemini API (HTTPS)\nModel: process.env.GEMINI_MODEL\n(default fallback: gemini-3.5-flash-lite in config/gemini.js)\nSDK: @google/genai"]
-  end
-
-  subgraph TestNode["Isolated Test & Verification Environment (NODE_ENV=test)"]
-    TestRunner["Vitest v5.1.2 + Supertest + Edge CDP\n(npx vitest run --coverage)"]
-    Mocks["tests/setup/test-setup.js\n- MockGoogleGenAI replaces @google/genai\n- vi.spyOn(db.pool) blocks live DB writes"]
-    TestRunner --- Mocks
-  end
-
-  Browser <-->|"HTTP / HTTPS\nCookies (httpOnly, sameSite=lax) + X-CSRF-Token"| ExpressSrv
-  Browser <-->|"HTTPS (CDN Assets)"| CDNNode
-  ExpressSrv <-->|"TCP 5432 / pg.Pool (max 20)\nParameterized SQL $1..$N"| Postgres
-  Worker <-->|"TCP 5432 / FOR UPDATE SKIP LOCKED"| Postgres
-  ExpressSrv <-->|"HTTPS / API Key Auth\n(Chat & Query Understanding)"| GeminiCloud
-  Worker <-->|"HTTPS / API Key Auth\n(Batch Resource Analysis)"| GeminiCloud
-  TestRunner -.->|"In-process Express app requests\n(Zero live DB / Gemini calls)"| ExpressSrv
-```
-
----
-
-## 5. Object Diagram
-
-**Purpose:** Captures a concrete runtime snapshot of SSR domain objects, session state, PostgreSQL entity rows, and assessment queue instances during an active AI chat lookup and completed metadata assessment—complementing the abstract module structure in the Class and Module Diagram above.
-
-```mermaid
-classDiagram
-  direction TB
-
-  class chatReq1["chatReq1 : ChatRequest"] {
-    <<Object>>
-    +message = Recommend beginner Python courses
-    +historyTurns = 0
-  }
-
-  class guardResult1["guardResult1 : GuardrailDecision"] {
-    <<Object>>
-    +allowed = true
-    +intent = resource_lookup
-    +shouldFetchResources = true
-  }
-
-  class intent1["intent1 : LearningIntent"] {
-    <<Object>>
-    +source = gemini
-    +subject = Programming
-    +difficulty = Beginner
-    +keywords = python, programming
-  }
-
-  class resource101["resource101 : Resource"] {
-    <<Object>>
-    +id = 101
-    +title = Python for Everybody
-    +subject = Programming
-    +difficulty = Beginner
-    +resource_type = Course
-    +analysis_status = approved
-    +analysis_confidence = 0.94
-    +assessment_version = 1
-  }
-
-  class chatResp1["chatResp1 : ChatResponse"] {
-    <<Object>>
-    +success = true
-    +recommendedCount = 5
-    +promptTokenCount = 1388
-    +totalTokenCount = 1618
-  }
-
-  class adminSession1["adminSession1 : ExpressSession"] {
-    <<Object>>
-    +adminUser = admin
-    +csrfToken = 64-hex-token
-    +cookieHttpOnly = true
-    +cookieSameSite = lax
-  }
-
-  class job42["job42 : AssessmentJob"] {
-    <<Object>>
-    +id = 42
-    +resource_id = 101
-    +assessment_type = resource_metadata
-    +status = completed
-    +attempt_count = 1
-    +max_attempts = 3
-    +requested_by = admin
-    +cancellation_requested = false
-  }
-
-  class queueCtrl1["queueCtrl1 : AssessmentQueueControl"] {
-    <<Object>>
-    +id = 1
-    +paused = false
-    +stop_reason = null
-  }
-
-  chatReq1 -- guardResult1 : validated by checkSSRQuestion
-  guardResult1 -- intent1 : interpreted for search
-  intent1 -- resource101 : matches PostgreSQL catalog row
-  resource101 -- chatResp1 : included in recommendedResources
-  adminSession1 -- job42 : enqueued by authenticated admin
-  job42 -- resource101 : assesses resource id 101
-  queueCtrl1 -- job42 : governs worker claiming
-```
-
-### Runtime Object Snapshot Notes
-- **How it complements the Class and Module Diagram:** While Section 1 models SSR's static modules, classes (`ResourceModel`, `AssessmentJobModel`), and method signatures, this Object Diagram illustrates concrete named instances (`objectName : Type`) and attribute values populated during runtime execution—grounded directly against [`database/schema.sql`](../../database/schema.sql), [`controllers/chatController.js`](../../controllers/chatController.js), and [`services/gemini.service.js`](../../services/gemini.service.js).
-
----
-
-### Runtime & CSP Security Notes
-- **Content Security Policy Scope & Limitations:** [`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) currently configures:
-  - `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
-  - `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
-  - Plus `default-src 'self'`, `font-src 'self' https://cdn.jsdelivr.net data:`, `img-src 'self' data: https:`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, and `form-action 'self'`.
-  - Because `'unsafe-inline'` is present in both `script-src` and `style-src` (required for the inline `window.ssrFetch` CSRF helper in [`views/partials/layoutEnd.ejs`](../../views/partials/layoutEnd.ejs#L5-L15) and inline `style="..."` attributes in [`views/manage.ejs`](../../views/manage.ejs)), this policy acts as a **baseline defense** rather than a strict nonce/hash CSP. Strict XSS defense therefore depends on server-side validation, EJS `<%= %>` escaping, `escapeHtml()`, `safeExternalUrl()`, and `message.textContent`.
-- **Database & AI Isolation in Automated Tests:** During `npm run test:all` / `npx vitest run --coverage`, [`tests/setup/test-setup.js`](../../tests/setup/test-setup.js) intercepts `@google/genai` in Node's `require.cache` and stubs `db.pool.query` / `db.pool.connect` to throw if any test forgets to provide a mock, protecting both the PostgreSQL development database and Gemini API quota.

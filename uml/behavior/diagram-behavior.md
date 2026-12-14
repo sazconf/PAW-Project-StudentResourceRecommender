@@ -6,7 +6,7 @@ This document models the runtime workflows, actor interactions, asynchronous job
 
 ---
 
-## 1. Use Case Diagram
+## 2.1 Use Case Diagram
 
 **Purpose:** Identifies the two primary human actors (**Student / Anonymous User** and **Administrator**), their verified HTTP/UI interactions with SSR, and how cross-cutting Week 12 security controls and AI guardrails are enforced via `<<include>>` relationships.
 
@@ -84,9 +84,9 @@ flowchart LR
 
 ---
 
-## 2. Activity Diagrams
+## 2.2 Activity Diagrams
 
-### 2.1 AI Search and Resource Recommendation Workflow
+### 2.2.1 AI Search and Resource Recommendation Workflow
 
 **Purpose:** Shows the dual-mode decision flow inside [`apiController.getPersonalizedRecommendations`](../../controllers/apiController.js#L680-L748) (`POST /api/recommendations`), handling either a natural-language `query` via [`resourceDiscovery.service.js`](../../services/resourceDiscovery.service.js) or browser search `history` via [`recommendationService.js`](../../utils/recommendationService.js).
 
@@ -124,7 +124,7 @@ flowchart TD
 
 ---
 
-### 2.2 User (Administrator) Authentication Workflow
+### 2.2.2 User (Administrator) Authentication Workflow
 
 **Purpose:** Models administrator authentication in [`routes/authRoutes.js`](../../routes/authRoutes.js), [`middlewares/auth.js`](../../middlewares/auth.js), [`middlewares/csrf.js`](../../middlewares/csrf.js), and [`controllers/authController.js`](../../controllers/authController.js), including rate limiting, CSRF verification, `bcryptjs` password checking, and session regeneration.
 
@@ -149,7 +149,7 @@ flowchart TD
 
 ---
 
-### 2.3 Admin Resource Management & Optional AI Approval Workflow
+### 2.2.3 Admin Resource Management & Optional AI Approval Workflow
 
 **Purpose:** Models creating or updating a catalogue resource from `/manage` (`public/js/manage.js`) through [`apiController.createResource`](../../controllers/apiController.js#L353-L386) / `updateResource`, showing optional single-resource AI analysis (`POST /api/resources/analyze`) and strict server-side payload validation before PostgreSQL persistence.
 
@@ -180,7 +180,7 @@ flowchart TD
 
 ---
 
-### 2.4 Security Defense & Validation Workflow (Week 12 Security Architecture)
+### 2.2.4 Security Defense & Validation Workflow (Week 12 Security Architecture)
 
 **Purpose:** Models how every incoming HTTP request passes through SSR's layered Week 12 security defenses: HTTP response headers, input validation, sanitization, domain guardrails, parameterized SQL, and output escaping—while noting the current CSP `'unsafe-inline'` limitation.
 
@@ -207,9 +207,9 @@ flowchart TD
 
 ---
 
-## 3. Sequence Diagrams
+## 2.3 Sequence Diagrams
 
-### 3.1 AI Chat & Grounded Resource Discovery Interaction (`POST /api/chat`)
+### 2.3.1 AI Chat & Grounded Resource Discovery Interaction (`POST /api/chat`)
 
 **Purpose:** Traces an end-to-end conversational request from `public/js/assistant.js` through `chatRoutes.js`, `chatValidation.js`, `chatController.js`, `ssrGuardrails.service.js`, `ssrContext.service.js`, PostgreSQL, and Gemini, highlighting client-side `textContent` XSS defense and test vs. runtime boundaries.
 
@@ -264,7 +264,7 @@ sequenceDiagram
 
 ---
 
-### 3.2 Administrator Authentication and Protected Resource Creation
+### 2.3.2 Administrator Authentication and Protected Resource Creation
 
 **Purpose:** Traces administrator login, CSRF token issuance/rotation, session cookie handling, and authenticated `POST /api/resources` persistence with parameterized PostgreSQL queries.
 
@@ -313,7 +313,7 @@ sequenceDiagram
 
 ---
 
-### 3.3 Security Testing Interaction (`tests/integration/week12Security.test.js`)
+### 2.3.3 Security Testing Interaction (`tests/integration/week12Security.test.js`)
 
 **Purpose:** Demonstrates how SSR's Week 12 Vitest + Supertest suite injects malicious payloads into real Express routes and verifies HTTP rejections, parameterized SQL bindings, EJS escaping, and security headers using mocked `db.pool` and `@google/genai` isolation guards.
 
@@ -372,9 +372,9 @@ sequenceDiagram
 
 ---
 
-## 4. State Machine Diagram
+## 2.4 State Machine Diagram
 
-### 4.1 AI Resource Assessment Job & Queue Control Lifecycle
+### 2.4.1 AI Resource Assessment Job & Queue Control Lifecycle
 
 **Purpose:** Models the persistent state machine stored in PostgreSQL tables `resource_assessment_jobs` (`status` check constraint: `'pending'`, `'processing'`, `'completed'`, `'failed'`, `'cancelled'`) and `assessment_queue_control` (`paused`, `stop_reason`), driven by [`models/assessmentJobModel.js`](../../models/assessmentJobModel.js) and [`services/assessmentWorker.service.js`](../../services/assessmentWorker.service.js).
 
