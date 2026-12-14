@@ -1,6 +1,6 @@
 # Structural UML Diagrams — Smart Student Resource Recommender (SSR)
 
-This document describes the static module architecture, component boundaries, repository package organization, and runtime/test deployment topology of the **Smart Student Resource Recommender (SSR)** based strictly on the verified codebase.
+This document describes the static module architecture, component boundaries, repository package organization, runtime/test deployment topology, and concrete runtime object snapshots of the **Smart Student Resource Recommender (SSR)** based strictly on the verified codebase.
 
 > **Entry Point Note:** SSR boots directly from [`app.js`](../../app.js) (`"main": "app.js"` in [`package.json`](../../package.json)); there is no separate `server.js` file. CommonJS modules export function collections (controllers, middlewares, services, routes), two ES6 static model classes (`ResourceModel`, `AssessmentJobModel`), and two custom `Error` subclasses (`QueryUnderstandingError`, `ResourceAnalysisError`).
 
@@ -508,6 +508,98 @@ flowchart LR
   Worker <-->|"HTTPS / API Key Auth\n(Batch Resource Analysis)"| GeminiCloud
   TestRunner -.->|"In-process Express app requests\n(Zero live DB / Gemini calls)"| ExpressSrv
 ```
+
+---
+
+## 5. Object Diagram
+
+**Purpose:** Captures a concrete runtime snapshot of SSR domain objects, session state, PostgreSQL entity rows, and assessment queue instances during an active AI chat lookup and completed metadata assessment—complementing the abstract module structure in the Class and Module Diagram above.
+
+```mermaid
+classDiagram
+  direction TB
+
+  class chatReq1["chatReq1 : ChatRequest"] {
+    <<Object>>
+    +message = Recommend beginner Python courses
+    +historyTurns = 0
+  }
+
+  class guardResult1["guardResult1 : GuardrailDecision"] {
+    <<Object>>
+    +allowed = true
+    +intent = resource_lookup
+    +shouldFetchResources = true
+  }
+
+  class intent1["intent1 : LearningIntent"] {
+    <<Object>>
+    +source = gemini
+    +subject = Programming
+    +difficulty = Beginner
+    +keywords = python, programming
+  }
+
+  class resource101["resource101 : Resource"] {
+    <<Object>>
+    +id = 101
+    +title = Python for Everybody
+    +subject = Programming
+    +difficulty = Beginner
+    +resource_type = Course
+    +analysis_status = approved
+    +analysis_confidence = 0.94
+    +assessment_version = 1
+  }
+
+  class chatResp1["chatResp1 : ChatResponse"] {
+    <<Object>>
+    +success = true
+    +recommendedCount = 5
+    +promptTokenCount = 1388
+    +totalTokenCount = 1618
+  }
+
+  class adminSession1["adminSession1 : ExpressSession"] {
+    <<Object>>
+    +adminUser = admin
+    +csrfToken = 64-hex-token
+    +cookieHttpOnly = true
+    +cookieSameSite = lax
+  }
+
+  class job42["job42 : AssessmentJob"] {
+    <<Object>>
+    +id = 42
+    +resource_id = 101
+    +assessment_type = resource_metadata
+    +status = completed
+    +attempt_count = 1
+    +max_attempts = 3
+    +requested_by = admin
+    +cancellation_requested = false
+  }
+
+  class queueCtrl1["queueCtrl1 : AssessmentQueueControl"] {
+    <<Object>>
+    +id = 1
+    +paused = false
+    +stop_reason = null
+  }
+
+  chatReq1 -- guardResult1 : validated by checkSSRQuestion
+  guardResult1 -- intent1 : interpreted for search
+  intent1 -- resource101 : matches PostgreSQL catalog row
+  resource101 -- chatResp1 : included in recommendedResources
+  adminSession1 -- job42 : enqueued by authenticated admin
+  job42 -- resource101 : assesses resource id 101
+  queueCtrl1 -- job42 : governs worker claiming
+```
+
+### Runtime Object Snapshot Notes
+- **How it complements the Class and Module Diagram:** While Section 1 models SSR's static modules, classes (`ResourceModel`, `AssessmentJobModel`), and method signatures, this Object Diagram illustrates concrete named instances (`objectName : Type`) and attribute values populated during runtime execution—grounded directly against [`database/schema.sql`](../../database/schema.sql), [`controllers/chatController.js`](../../controllers/chatController.js), and [`services/gemini.service.js`](../../services/gemini.service.js).
+
+---
 
 ### Runtime & CSP Security Notes
 - **Content Security Policy Scope & Limitations:** [`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) currently configures:

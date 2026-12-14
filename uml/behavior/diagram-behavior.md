@@ -372,7 +372,7 @@ sequenceDiagram
 
 ---
 
-## 4. State Diagram
+## 4. State Machine Diagram
 
 ### 4.1 AI Resource Assessment Job & Queue Control Lifecycle
 
