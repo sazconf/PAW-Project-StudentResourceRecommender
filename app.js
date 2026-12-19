@@ -12,6 +12,7 @@ const chatRoutes = require('./routes/chatRoutes');
 const authRoutes = require('./routes/authRoutes');
 const { ensureCsrfToken } = require('./middlewares/csrf');
 const { startAssessmentWorker } = require('./services/assessmentWorker.service');
+const { startTelegramBot, stopTelegramBot } = require('./bot/bot');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -60,8 +61,16 @@ if (require.main === module) {
         }
       }
     });
+    try {
+      startTelegramBot();
+    } catch (error) {
+      console.error('Telegram bot could not start:', error.message);
+    }
   });
-  process.on('SIGTERM', () => server.close());
+  process.on('SIGTERM', () => {
+    stopTelegramBot().catch(() => {});
+    server.close();
+  });
 }
 
 module.exports = app;
