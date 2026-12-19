@@ -6,9 +6,28 @@
   const closeButton = document.querySelector('.chatbot-close');
 
   if (menuButton && sidebar) {
+    function closeSidebar() {
+      sidebar.classList.remove('open');
+      menuButton.setAttribute('aria-expanded', 'false');
+    }
+
     menuButton.addEventListener('click', function () {
       const isOpen = sidebar.classList.toggle('open');
       menuButton.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    document.addEventListener('click', function (event) {
+      if (!sidebar.classList.contains('open')) return;
+      if (!sidebar.contains(event.target) && !menuButton.contains(event.target)) {
+        closeSidebar();
+      }
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && sidebar.classList.contains('open')) {
+        closeSidebar();
+        menuButton.focus();
+      }
     });
   }
 
@@ -75,6 +94,12 @@
         ? `<div class="relevance"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>${escapeHtml(resource.relevanceScore)}% match</div>`
         : '';
 
+    const difficulty = (resource && resource.difficulty) || 'Unknown';
+    const normalizedDifficulty = String(difficulty).trim().toLowerCase();
+    const difficultyClass = ['beginner', 'intermediate', 'advanced'].includes(normalizedDifficulty)
+      ? `difficulty-${normalizedDifficulty}`
+      : '';
+
     return `<article class="resource-card">
       <div class="resource-thumb ${isVideo ? 'video' : ''}">
         <i class="bi ${isVideo ? 'bi-play-circle' : 'bi-file-earmark-text'}" aria-hidden="true"></i>
@@ -84,7 +109,7 @@
         <div class="resource-meta">
           <span class="meta-badge"><i class="bi bi-tag me-1" aria-hidden="true"></i>${escapeHtml((resource && resource.subject) || 'General')}</span>
           <span class="meta-badge"><i class="bi bi-file-earmark me-1" aria-hidden="true"></i>${escapeHtml(type)}</span>
-          <span class="meta-badge difficulty">${escapeHtml((resource && resource.difficulty) || 'Unknown')}</span>
+          <span class="meta-badge difficulty ${difficultyClass}">${escapeHtml(difficulty)}</span>
         </div>
         <p>${escapeHtml((resource && resource.description) || 'No description available.')}</p>
         ${topicMarkup}

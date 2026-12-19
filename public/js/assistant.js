@@ -12,10 +12,28 @@
   const MAX_HISTORY_TURNS = 10;
   let conversationHistory = [];
 
+  function appendFormattedMessage(container, text) {
+    const segments = String(text || '').split(/(\*\*[^*\n]+\*\*)/g);
+    segments.forEach(function (segment) {
+      if (!segment) return;
+      if (segment.startsWith('**') && segment.endsWith('**') && segment.length > 4) {
+        const strong = document.createElement('strong');
+        strong.textContent = segment.slice(2, -2);
+        container.appendChild(strong);
+      } else {
+        container.appendChild(document.createTextNode(segment));
+      }
+    });
+  }
+
   function addMessage(text, type) {
     const message = document.createElement('div');
     message.className = 'assistant-message ' + type;
-    message.textContent = text;
+    if (type === 'assistant-message-ai') {
+      appendFormattedMessage(message, text);
+    } else {
+      message.textContent = text;
+    }
     messages.appendChild(message);
     messages.scrollTop = messages.scrollHeight;
   }
