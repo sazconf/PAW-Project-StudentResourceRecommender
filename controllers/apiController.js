@@ -24,6 +24,7 @@ const {
   normalizeTitle,
   normalizeUrl
 } = require('../services/resourceImport.service');
+const { notifyResourceCreated, sanitizeTelegramError } = require('../services/telegram.service');
 
 const ALLOWED_DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced', 'Unknown'];
 const ALLOWED_RESOURCE_TYPES = [
@@ -372,6 +373,13 @@ async function createResource(request, response, next) {
       url: url.trim(),
       analysisMetadata: prepared.approvedAnalysis
     });
+
+    // Notify Telegram admin asynchronously without failing or rolling back creation
+    try {
+      await notifyResourceCreated(created);
+    } catch (notificationError) {
+      console.error('Telegram notification error:', sanitizeTelegramError(notificationError));
+    }
 
     return response.status(201).json({
       status: 'success',
