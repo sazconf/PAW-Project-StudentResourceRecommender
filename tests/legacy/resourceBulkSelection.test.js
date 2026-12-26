@@ -1,7 +1,7 @@
 const assert = require('assert');
 
-const dbPath = require.resolve('../config/db');
-const modelPath = require.resolve('../models/resourceModel');
+const dbPath = require.resolve('../../config/db');
+const modelPath = require.resolve('../../models/resourceModel');
 const originalDbModule = require.cache[dbPath];
 const originalModelModule = require.cache[modelPath];
 const calls = [];
@@ -18,7 +18,7 @@ require.cache[dbPath] = {
   }
 };
 delete require.cache[modelPath];
-const ResourceModel = require('../models/resourceModel');
+const ResourceModel = require('../../models/resourceModel');
 
 async function runTests() {
   const ids = await ResourceModel.findIds({

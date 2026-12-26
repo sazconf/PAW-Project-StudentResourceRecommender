@@ -13,7 +13,7 @@ SSR follows a layered **Express MVC + Service + Data Access Model** architecture
 - **Database:** PostgreSQL (`pg` `^8.23.1`, `pg.Pool` max 20 connections in `config/db.js`) with tables `resources`, `resource_assessment_jobs`, and `assessment_queue_control`, initialized via `database/schema.sql` and incremental scripts in `database/migrations/`.
 - **AI Integration:** Google Gemini API via `@google/genai` `^2.32.0` (`config/gemini.js`, `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`) powering conversational assistance (`services/gemini.service.js`), search intent parsing (`services/queryUnderstanding.service.js`), and single/batch resource analysis (`services/resourceAnalysis.service.js`).
 - **Authentication, CSRF & Uploads:** `express-session`, `bcryptjs`, synchronizer-token CSRF (`middlewares/csrf.js`), login rate limiting (`express-rate-limit`), and in-memory CSV/XLSX processing (`multer`, `read-excel-file`, `write-excel-file`).
-- **Testing & Security Verification:** Vitest `^5.1.2`, Supertest `^7.3.2`, `@vitest/coverage-v8`, plus standalone legacy verification scripts under `test/` and an offline benchmark in `evaluation/`.
+- **Testing & Security Verification:** Vitest `^5.1.2`, Supertest `^7.3.2`, `@vitest/coverage-v8`, plus standalone legacy verification scripts under `tests/legacy/` and an offline benchmark in `evaluation/`.
 
 For detailed architecture and workflow models, see the UML documentation in [`uml/structural/diagram-structural.md`](./uml/structural/diagram-structural.md) and [`uml/behavior/diagram-behavior.md`](./uml/behavior/diagram-behavior.md).
 
@@ -239,14 +239,14 @@ npm run test:coverage      # Full Vitest suite + V8 coverage report (npx vitest 
       - **Lines:** `84.71%` (`1757 / 2074`)
     - *Note:* Week 12 security integration tests verify real Express routing, middleware headers, EJS rendering, payload validation, and SQL parameterization against mocked `db.pool` and mocked `@google/genai` responses—not live database penetration testing.
 
-### Legacy Standalone Node Verification & Evaluation Scripts (`test/`, `evaluation/`)
+### Legacy Standalone Node Verification & Evaluation Scripts (`tests/legacy/`, `evaluation/`)
 ```bash
 npm run evaluate:resource-discovery  # Offline 13-query discovery benchmark runner
-npm test                             # PostgreSQL CRUD & route verification (test/verify.js)
+npm test                             # PostgreSQL CRUD & route verification (tests/legacy/verify.js)
 npm run test:resource-integration    # Resource CRUD, discovery & transaction checks against local PostgreSQL
 npm run test:gemini:integration      # Live Google Gemini API connectivity check (consumes quota)
 ```
-There are `23` standalone test files under `test/`: `22` mapped to `npm run test*` scripts in `package.json` (`test:gemini`, `test:context`, `test:chat`, `test:resource-*`, `test:auth`, `test:assessment-*`), plus `test/uiNavigationPagination.test.js` invoked directly via `node`.
+There are `23` standalone test files under `tests/legacy/`: `22` mapped to `npm run test*` scripts in `package.json` (`test:gemini`, `test:context`, `test:chat`, `test:resource-*`, `test:auth`, `test:assessment-*`), plus `tests/legacy/uiNavigationPagination.test.js` invoked directly via `node`.
 
 ---
 
@@ -369,6 +369,7 @@ tests/
     services/                              assessmentWorkerAndModels, gemini.service, queryUnderstanding,
                                            resourceAnalysis, resourceDiscovery, resourceImport, ssrContextAndGuardrails
     utils/recommendationService.test.js    History recommendation fallback scorer tests
+  legacy/                                  23 legacy standalone verification scripts (22 npm scripts + UI pagination test)
   integration/
     auth.test.js                           Admin session auth, rate limit & CSRF integration tests
     chat.test.js                           POST /api/chat validation, guardrails & error status tests
@@ -376,7 +377,6 @@ tests/
     resources.test.js                      Public status, paginated catalogue, recommendations & discovery tests
     week12Security.test.js                 Week 12 validation, sanitization, HTML escaping, SQLi, XSS & CSP tests
 
-test/                                      23 legacy standalone verification scripts (22 npm scripts + UI pagination test)
 tugas/
   week11-tugas.md                          Week 11 Testing & Code Coverage report
   week12-tugas.md                          Week 12 Application Security Testing & Protections report

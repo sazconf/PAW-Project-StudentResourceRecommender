@@ -1,16 +1,16 @@
 /**
  * Resource Analysis Integration — Unit Tests (Mocked Gemini and PostgreSQL)
  *
- * Run with:   node test/resourceIntegration.test.js
+ * Run with:   node tests/legacy/resourceIntegration.test.js
  */
 
 require('dotenv').config();
 
 const http = require('http');
-const realAnalysisService = require('../services/resourceAnalysis.service');
+const realAnalysisService = require('../../services/resourceAnalysis.service');
 
-const resourceModelPath = require.resolve('../models/resourceModel');
-const analysisServicePath = require.resolve('../services/resourceAnalysis.service');
+const resourceModelPath = require.resolve('../../models/resourceModel');
+const analysisServicePath = require.resolve('../../services/resourceAnalysis.service');
 const resourceModelOriginal = require.cache[resourceModelPath];
 const analysisServiceOriginal = require.cache[analysisServicePath];
 
@@ -120,16 +120,16 @@ require.cache[resourceModelPath] = {
 };
 
 [
-  '../controllers/apiController',
-  '../routes/apiRoutes',
-  '../controllers/chatController',
-  '../routes/chatRoutes',
-  '../app'
+  '../../controllers/apiController',
+  '../../routes/apiRoutes',
+  '../../controllers/chatController',
+  '../../routes/chatRoutes',
+  '../../app'
 ].forEach((modulePath) => {
   delete require.cache[require.resolve(modulePath)];
 });
 
-const app = require('../app');
+const app = require('../../app');
 
 function request(server, method, urlPath, body) {
   return new Promise((resolve, reject) => {

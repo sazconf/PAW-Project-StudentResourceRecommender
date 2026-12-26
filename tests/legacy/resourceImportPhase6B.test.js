@@ -4,10 +4,10 @@ const fs = require('fs');
 const path = require('path');
 const readXlsxFile = require('read-excel-file/node');
 const writeXlsxFile = require('write-excel-file/node');
-const db = require('../config/db');
-const ResourceModel = require('../models/resourceModel');
-const { requireAdmin } = require('../middlewares/auth');
-const { exportResourcesBackup, confirmResourceImport } = require('../controllers/apiController');
+const db = require('../../config/db');
+const ResourceModel = require('../../models/resourceModel');
+const { requireAdmin } = require('../../middlewares/auth');
+const { exportResourcesBackup, confirmResourceImport } = require('../../controllers/apiController');
 const {
   MAX_FILE_BYTES,
   MAX_ROWS,
@@ -23,7 +23,7 @@ const {
   mapRows,
   prepareImport,
   normalizeUrl
-} = require('../services/resourceImport.service');
+} = require('../../services/resourceImport.service');
 
 function file(name, buffer) {
   return { originalname: name, buffer, size: buffer.length };
@@ -394,8 +394,8 @@ async function runTests() {
     assert.strictEqual(nextCalled, false);
 
     // 13. Package-lock dependency consistency
-    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../package.json'), 'utf8'));
-    const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '../package-lock.json'), 'utf8'));
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package.json'), 'utf8'));
+    const lock = JSON.parse(fs.readFileSync(path.join(__dirname, '../../package-lock.json'), 'utf8'));
     assert(pkg.dependencies && pkg.dependencies['write-excel-file']);
     assert(!pkg.devDependencies || !pkg.devDependencies['write-excel-file']);
     assert.strictEqual(
@@ -576,8 +576,8 @@ async function runTests() {
     );
 
     // Frontend & UI check (including non-empty restore semantics)
-    const manageView = fs.readFileSync(path.join(__dirname, '../views/manage.ejs'), 'utf8');
-    const manageScript = fs.readFileSync(path.join(__dirname, '../public/js/manage.js'), 'utf8');
+    const manageView = fs.readFileSync(path.join(__dirname, '../../views/manage.ejs'), 'utf8');
+    const manageScript = fs.readFileSync(path.join(__dirname, '../../public/js/manage.js'), 'utf8');
     assert(manageView.includes('id="exportBackupBtn"'));
     assert(manageView.includes('skip policy'));
     assert(manageView.includes('does not update'));

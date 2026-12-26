@@ -4,7 +4,7 @@
  * This test sends a real request to the Google Gemini API to verify
  * the full integration works end-to-end.
  *
- * Run with:   node test/gemini.integration.js
+ * Run with:   node tests/legacy/gemini.integration.js
  *
  * Prerequisites:
  *   - A valid GEMINI_API_KEY must be set in your .env file.
@@ -15,7 +15,7 @@
 
 require('dotenv').config();
 
-const { generateGeminiResponse } = require('../services/gemini.service');
+const { generateGeminiResponse } = require('../../services/gemini.service');
 
 async function runIntegrationTest() {
   console.log('=== Gemini Service — Manual Integration Test ===\n');
@@ -58,9 +58,9 @@ async function runIntegrationTest() {
   delete process.env.GEMINI_API_KEY;
 
   // Clear cache to force re-read
-  delete require.cache[require.resolve('../config/gemini')];
-  delete require.cache[require.resolve('../services/gemini.service')];
-  const { generateGeminiResponse: genNoKey } = require('../services/gemini.service');
+  delete require.cache[require.resolve('../../config/gemini')];
+  delete require.cache[require.resolve('../../services/gemini.service')];
+  const { generateGeminiResponse: genNoKey } = require('../../services/gemini.service');
 
   try {
     await genNoKey({ message: 'test' });
@@ -76,8 +76,8 @@ async function runIntegrationTest() {
 
   // Restore
   process.env.GEMINI_API_KEY = savedKey;
-  delete require.cache[require.resolve('../config/gemini')];
-  delete require.cache[require.resolve('../services/gemini.service')];
+  delete require.cache[require.resolve('../../config/gemini')];
+  delete require.cache[require.resolve('../../services/gemini.service')];
 
   console.log('\n========================================');
   console.log(' Integration test complete.');

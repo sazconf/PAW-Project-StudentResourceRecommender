@@ -13,12 +13,12 @@
 const assert = require('assert');
 
 // ── Module paths for cache mocking ──────────────────────────────────────
-const resourcePath = require.resolve('../models/resourceModel');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const analysisPath = require.resolve('../services/resourceAnalysis.service');
-const workerPath = require.resolve('../services/assessmentWorker.service');
-const geminiPath = require.resolve('../services/gemini.service');
-const dbPath = require.resolve('../config/db');
+const resourcePath = require.resolve('../../models/resourceModel');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const analysisPath = require.resolve('../../services/resourceAnalysis.service');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
+const geminiPath = require.resolve('../../services/gemini.service');
+const dbPath = require.resolve('../../config/db');
 
 // Save originals for cleanup
 const originals = {
@@ -192,7 +192,7 @@ function restoreAll() {
 // ── Tests ───────────────────────────────────────────────────────────────
 async function test1_pausedQueueNoGemini() {
   installMocks({ paused: true });
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
 
   // Simulate multiple poll cycles
   for (let i = 0; i < 5; i++) {
@@ -231,7 +231,7 @@ async function test2_startupPreservesPause() {
     queuePaused = true;
   };
 
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
   await worker.startAssessmentWorker();
 
   assert.strictEqual(recoverCalled, true, 'recoverAbandoned was called on startup');
@@ -259,7 +259,7 @@ async function test2_startupPreservesPause() {
 
 async function test3_repeatedPollingNeverInvokesGemini() {
   installMocks({ paused: true });
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
 
   // Simulate 20 tick-equivalent poll cycles
   const results = [];
@@ -311,7 +311,7 @@ async function test4_chatAssistantIndependentOfQueue() {
 async function test5_loggingDistinguishesSlotFromGemini() {
   // Test A: Paused queue — no Gemini logs
   installMocks({ paused: true });
-  const pausedWorker = require('../services/assessmentWorker.service');
+  const pausedWorker = require('../../services/assessmentWorker.service');
 
   await pausedWorker.processOne('log-test-paused');
 
@@ -335,7 +335,7 @@ async function test5_loggingDistinguishesSlotFromGemini() {
     paused: false,
     pendingJobs: [{ id: 99, resource_id: 1, resource_version: 0, attempt_count: 0, max_attempts: 3 }]
   });
-  const activeWorker = require('../services/assessmentWorker.service');
+  const activeWorker = require('../../services/assessmentWorker.service');
 
   await activeWorker.processOne('log-test-active');
 
@@ -366,7 +366,7 @@ async function test6_cancelledJobsCannotBeRetriedOrReclaimed() {
     cancelledJobs: [42]
   });
 
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
   const AssessmentJobModel = require.cache[jobPath].exports;
 
   // Try to process a job that has cancellation requested
@@ -394,7 +394,7 @@ async function test7_workerStateTracksGeminiSeparately() {
     paused: false,
     pendingJobs: [{ id: 77, resource_id: 1, resource_version: 0, attempt_count: 0, max_attempts: 3 }]
   });
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
 
   // Before processing
   let state = worker.getWorkerState();
@@ -444,7 +444,7 @@ async function test8_geminiCounterDoesNotDoubleDecrementOnFailure() {
     };
   };
 
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
 
   // Launch job 1 (will fail) and job 2 (will wait for jobBPromise)
   const task1 = worker.processOne('fail-worker-1');

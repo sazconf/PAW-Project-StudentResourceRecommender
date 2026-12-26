@@ -1,7 +1,7 @@
 /**
  * Resource Analysis Service — Unit Tests (Mocked Gemini)
  *
- * Run with:   node test/resourceAnalysis.test.js
+ * Run with:   node tests/legacy/resourceAnalysis.test.js
  *
  * These tests do not require a real Gemini API key or network access.
  */
@@ -10,8 +10,8 @@ require('dotenv').config();
 
 const assert = require('assert');
 
-const geminiServicePath = require.resolve('../services/gemini.service');
-const analysisServicePath = require.resolve('../services/resourceAnalysis.service');
+const geminiServicePath = require.resolve('../../services/gemini.service');
+const analysisServicePath = require.resolve('../../services/resourceAnalysis.service');
 const originalGeminiModule = require.cache[geminiServicePath];
 
 const validAnalysis = {
@@ -59,7 +59,7 @@ function loadService(mockGenerateGeminiResponse) {
     exports: { generateGeminiResponse: mockGenerateGeminiResponse }
   };
   delete require.cache[analysisServicePath];
-  return require('../services/resourceAnalysis.service');
+  return require('../../services/resourceAnalysis.service');
 }
 
 function restoreModules() {

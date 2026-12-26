@@ -14,11 +14,11 @@
 
 const assert = require('assert');
 
-const dbPath = require.resolve('../config/db');
-const resourcePath = require.resolve('../models/resourceModel');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const analysisPath = require.resolve('../services/resourceAnalysis.service');
-const workerPath = require.resolve('../services/assessmentWorker.service');
+const dbPath = require.resolve('../../config/db');
+const resourcePath = require.resolve('../../models/resourceModel');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const analysisPath = require.resolve('../../services/resourceAnalysis.service');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
 
 const originals = {
   db: require.cache[dbPath],
@@ -199,7 +199,7 @@ async function runModelTests() {
   };
 
   delete require.cache[jobPath];
-  const AssessmentJobModel = require('../models/assessmentJobModel');
+  const AssessmentJobModel = require('../../models/assessmentJobModel');
 
   // 1. Trigger failStopRateLimit on job 1 and verify lock order (control -> job)
   const stopResult = await AssessmentJobModel.failStopRateLimit(jobs[0], 'w-1');
@@ -375,7 +375,7 @@ async function runWorkerTests() {
   };
 
   delete require.cache[workerPath];
-  const worker = require('../services/assessmentWorker.service');
+  const worker = require('../../services/assessmentWorker.service');
 
   // Simulate 3 concurrent workers hitting 429 (jobs 10 & 11) and 503 (job 12)
   await Promise.all([

@@ -1,7 +1,7 @@
 /**
  * Unified Landing Page, AI Search, Sidebar Admin Placement & Catalogue Pagination Tests
  *
- * Run with: node test/uiNavigationPagination.test.js
+ * Run with: node tests/legacy/uiNavigationPagination.test.js
  */
 
 require('dotenv').config();
@@ -12,8 +12,8 @@ const path = require('path');
 const http = require('http');
 const bcrypt = require('bcryptjs');
 
-const resourceModelPath = require.resolve('../models/resourceModel');
-const geminiServicePath = require.resolve('../services/gemini.service');
+const resourceModelPath = require.resolve('../../models/resourceModel');
+const geminiServicePath = require.resolve('../../services/gemini.service');
 const originalResourceModel = require.cache[resourceModelPath];
 const originalGeminiService = require.cache[geminiServicePath];
 
@@ -124,20 +124,20 @@ require.cache[geminiServicePath] = {
 };
 
 [
-  '../services/queryUnderstanding.service',
-  '../services/resourceDiscovery.service',
-  '../controllers/apiController',
-  '../controllers/webController',
-  '../controllers/authController',
-  '../routes/apiRoutes',
-  '../routes/webRoutes',
-  '../routes/authRoutes',
-  '../app'
+  '../../services/queryUnderstanding.service',
+  '../../services/resourceDiscovery.service',
+  '../../controllers/apiController',
+  '../../controllers/webController',
+  '../../controllers/authController',
+  '../../routes/apiRoutes',
+  '../../routes/webRoutes',
+  '../../routes/authRoutes',
+  '../../app'
 ].forEach((mod) => {
   delete require.cache[require.resolve(mod)];
 });
 
-const app = require('../app');
+const app = require('../../app');
 
 function httpRequest(server, method, reqPath, options = {}) {
   return new Promise((resolve, reject) => {
@@ -354,8 +354,8 @@ async function runTests() {
       'AI Search POST /api/recommendations returns grounded recommendedResources cards'
     );
 
-    const homeJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'home.js'), 'utf8');
-    const resourcesJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'resources.js'), 'utf8');
+    const homeJs = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'home.js'), 'utf8');
+    const resourcesJs = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'resources.js'), 'utf8');
     assertTest(
       homeJs.includes('PREVIEW_LIMIT = 12') &&
         homeJs.includes('/api/resources?page=1&limit=${PREVIEW_LIMIT}') &&
@@ -423,7 +423,7 @@ async function runTests() {
     const topicChip = makeEl('', 'button');
     topicChip.setAttribute('data-ai-topic', 'Subnetting');
     const fetchedUrls = [];
-    const appJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+    const appJs = fs.readFileSync(path.join(__dirname, '..', '..', 'public', 'js', 'app.js'), 'utf8');
     const homeSandbox = {
       console,
       URL,

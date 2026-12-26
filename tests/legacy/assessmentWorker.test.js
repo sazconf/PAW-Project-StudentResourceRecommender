@@ -1,9 +1,9 @@
 const assert = require('assert');
 
-const resourcePath = require.resolve('../models/resourceModel');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const analysisPath = require.resolve('../services/resourceAnalysis.service');
-const workerPath = require.resolve('../services/assessmentWorker.service');
+const resourcePath = require.resolve('../../models/resourceModel');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const analysisPath = require.resolve('../../services/resourceAnalysis.service');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
 const original = {
   resource: require.cache[resourcePath],
   job: require.cache[jobPath],
@@ -59,7 +59,7 @@ require.cache[analysisPath] = {
   }
 };
 delete require.cache[workerPath];
-const worker = require('../services/assessmentWorker.service');
+const worker = require('../../services/assessmentWorker.service');
 
 async function runTests() {
   currentJob = { id: 1, resource_id: 4, resource_version: 2 };
@@ -96,7 +96,7 @@ async function runTests() {
   assert.strictEqual(analyzed, 2);
 
   assert.strictEqual(worker.isRetryable(new Error('temporary')), true);
-  const invalid = new (require('../services/resourceAnalysis.service').ResourceAnalysisError)('VALIDATION_ERROR', 'invalid');
+  const invalid = new (require('../../services/resourceAnalysis.service').ResourceAnalysisError)('VALIDATION_ERROR', 'invalid');
   assert.strictEqual(worker.isRetryable(invalid), false);
 
   for (const [path, saved] of Object.entries({

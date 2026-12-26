@@ -1,7 +1,7 @@
 /**
  * Chat API — Unit Tests (Mocked, No Real API / DB Calls)
  *
- * Run with:   node test/chat.test.js
+ * Run with:   node tests/legacy/chat.test.js
  *             npm run test:chat
  *
  * Tests validate the POST /api/chat endpoint using mocked dependencies.
@@ -44,7 +44,7 @@ let contextCalled = false;
 let guardrailOverride = null;
 
 // Mock gemini.service.js
-const geminiServicePath = require.resolve('../services/gemini.service');
+const geminiServicePath = require.resolve('../../services/gemini.service');
 require.cache[geminiServicePath] = {
   id: geminiServicePath,
   filename: geminiServicePath,
@@ -61,8 +61,8 @@ require.cache[geminiServicePath] = {
 };
 
 // Mock ssrContext.service.js
-const realContextService = require('../services/ssrContext.service');
-const contextServicePath = require.resolve('../services/ssrContext.service');
+const realContextService = require('../../services/ssrContext.service');
+const contextServicePath = require.resolve('../../services/ssrContext.service');
 require.cache[contextServicePath] = {
   id: contextServicePath,
   filename: contextServicePath,
@@ -98,8 +98,8 @@ require.cache[contextServicePath] = {
 };
 
 // Mock ssrGuardrails.service.js — use the real module unless overridden
-const realGuardrails = require('../services/ssrGuardrails.service');
-const guardrailsPath = require.resolve('../services/ssrGuardrails.service');
+const realGuardrails = require('../../services/ssrGuardrails.service');
+const guardrailsPath = require.resolve('../../services/ssrGuardrails.service');
 let guardrailShouldThrow = false;
 let guardrailThrowError = null;
 require.cache[guardrailsPath] = {
@@ -124,9 +124,9 @@ require.cache[guardrailsPath] = {
 function resetAppModules() {
   // Clear controller and route caches so they pick up our mocked services
   const modulesToClear = [
-    '../controllers/chatController',
-    '../routes/chatRoutes',
-    '../app'
+    '../../controllers/chatController',
+    '../../routes/chatRoutes',
+    '../../app'
   ];
   modulesToClear.forEach(mod => {
     try {
@@ -192,7 +192,7 @@ async function runTests() {
 
   resetMocks();
   resetAppModules();
-  const app = require('../app');
+  const app = require('../../app');
   const server = app.listen(0); // random port
 
   try {
@@ -590,11 +590,11 @@ async function runTests() {
 
     // ── Structured recommendedResources & prose link stripping ───────
     {
-      const guardPath = require.resolve('../services/ssrGuardrails.service');
-      const ctxPath = require.resolve('../services/ssrContext.service');
-      const sysPath = require.resolve('../utils/ssrSystemInstruction');
-      const gemPath = require.resolve('../services/gemini.service');
-      const ctrlPath = require.resolve('../controllers/chatController');
+      const guardPath = require.resolve('../../services/ssrGuardrails.service');
+      const ctxPath = require.resolve('../../services/ssrContext.service');
+      const sysPath = require.resolve('../../utils/ssrSystemInstruction');
+      const gemPath = require.resolve('../../services/gemini.service');
+      const ctrlPath = require.resolve('../../controllers/chatController');
 
       const savedCache = new Map([
         [guardPath, require.cache[guardPath]],

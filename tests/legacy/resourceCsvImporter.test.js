@@ -1,7 +1,7 @@
 /**
  * CSV importer tests use an in-memory mock database and never touch PostgreSQL.
  *
- * Run with: node test/resourceCsvImporter.test.js
+ * Run with: node tests/legacy/resourceCsvImporter.test.js
  */
 
 const fs = require('fs');
@@ -14,7 +14,7 @@ const {
   prepareImport,
   insertRecords,
   runImport
-} = require('../scripts/importResourcesCsv');
+} = require('../../scripts/importResourcesCsv');
 
 let passCount = 0;
 let failCount = 0;

@@ -1,8 +1,8 @@
 const assert = require('assert');
 const bcrypt = require('bcryptjs');
-const { ensureCsrfToken, requireCsrf } = require('../middlewares/csrf');
-const { requireAdmin } = require('../middlewares/auth');
-const { login } = require('../controllers/authController');
+const { ensureCsrfToken, requireCsrf } = require('../../middlewares/csrf');
+const { requireAdmin } = require('../../middlewares/auth');
+const { login } = require('../../controllers/authController');
 
 async function runTests() {
   const hash = await bcrypt.hash('correct-password', 4);

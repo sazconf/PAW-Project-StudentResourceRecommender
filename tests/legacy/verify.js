@@ -1,6 +1,6 @@
 require('dotenv').config();
 const http = require('http');
-const app = require('../app');
+const app = require('../../app');
 
 let server;
 const PORT = 3999;
@@ -177,7 +177,7 @@ async function runTests() {
     process.exitCode = 1;
   } finally {
     server.close();
-    const { pool } = require('../config/db');
+    const { pool } = require('../../config/db');
     await pool.end();
   }
 }

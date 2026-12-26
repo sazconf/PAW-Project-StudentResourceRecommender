@@ -1,7 +1,7 @@
 const assert = require('assert');
 
-const dbPath = require.resolve('../config/db');
-const jobPath = require.resolve('../models/assessmentJobModel');
+const dbPath = require.resolve('../../config/db');
+const jobPath = require.resolve('../../models/assessmentJobModel');
 const originalDb = require.cache[dbPath];
 const originalJob = require.cache[jobPath];
 const calls = [];
@@ -42,7 +42,7 @@ require.cache[dbPath] = {
   }
 };
 delete require.cache[jobPath];
-const AssessmentJobModel = require('../models/assessmentJobModel');
+const AssessmentJobModel = require('../../models/assessmentJobModel');
 
 async function runTests() {
   const queued = await AssessmentJobModel.enqueue([1, 1, 2], 'resource_metadata', 'admin');

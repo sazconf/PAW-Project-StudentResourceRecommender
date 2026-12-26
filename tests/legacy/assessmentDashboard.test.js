@@ -14,11 +14,11 @@
 
 const assert = require('assert');
 
-const dbPath = require.resolve('../config/db');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const resourcePath = require.resolve('../models/resourceModel');
-const workerPath = require.resolve('../services/assessmentWorker.service');
-const controllerPath = require.resolve('../controllers/assessmentController');
+const dbPath = require.resolve('../../config/db');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const resourcePath = require.resolve('../../models/resourceModel');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
+const controllerPath = require.resolve('../../controllers/assessmentController');
 
 const originals = {
   db: require.cache[dbPath],
@@ -56,7 +56,7 @@ async function testGetRecentLatestPerResourceSql() {
   };
 
   delete require.cache[jobPath];
-  const AssessmentJobModel = require('../models/assessmentJobModel');
+  const AssessmentJobModel = require('../../models/assessmentJobModel');
 
   const rows = await AssessmentJobModel.getRecent(20);
   assert.strictEqual(rows.length, 1);
@@ -102,7 +102,7 @@ async function testDashboardControllerNoStoreAndLatestData() {
   };
 
   delete require.cache[controllerPath];
-  const controller = require('../controllers/assessmentController');
+  const controller = require('../../controllers/assessmentController');
 
   const headers = {};
   let jsonBody = null;
@@ -122,7 +122,7 @@ async function testDashboardControllerNoStoreAndLatestData() {
 }
 
 async function testPollingLifecycle() {
-  const { createAssessmentPoller } = require('../public/js/manage.js');
+  const { createAssessmentPoller } = require('../../public/js/manage.js');
 
   let refreshCount = 0;
   let finalRefreshCount = 0;

@@ -1,14 +1,14 @@
 /**
  * Stage 4 resource discovery tests.
  *
- * Run with: node test/resourceDiscovery.test.js
+ * Run with: node tests/legacy/resourceDiscovery.test.js
  */
 
 const {
   interpretLearningQuery,
   QueryUnderstandingError
-} = require('../services/queryUnderstanding.service');
-const { discoverResources } = require('../services/resourceDiscovery.service');
+} = require('../../services/queryUnderstanding.service');
+const { discoverResources } = require('../../services/resourceDiscovery.service');
 
 const validIntent = {
   subject: 'Computer Networking',

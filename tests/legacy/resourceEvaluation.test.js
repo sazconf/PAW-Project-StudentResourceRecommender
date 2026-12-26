@@ -1,7 +1,7 @@
 /**
  * Evaluation dataset and metric tests.
  *
- * Run with: node test/resourceEvaluation.test.js
+ * Run with: node tests/legacy/resourceEvaluation.test.js
  */
 
 const {
@@ -9,7 +9,7 @@ const {
   validateEvaluationData,
   calculateMetrics,
   evaluateDataset
-} = require('../evaluation/runResourceDiscoveryEvaluation');
+} = require('../../evaluation/runResourceDiscoveryEvaluation');
 
 let passCount = 0;
 let failCount = 0;

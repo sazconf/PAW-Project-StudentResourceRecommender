@@ -5,6 +5,7 @@ module.exports = defineConfig({
     environment: 'node',
     globals: true,
     include: ['tests/**/*.test.js'],
+    exclude: ['tests/legacy/**', 'node_modules/**'],
     setupFiles: ['./tests/setup/test-setup.js'],
     testTimeout: 15000,
     clearMocks: false,
@@ -25,7 +26,6 @@ module.exports = defineConfig({
       exclude: [
         'node_modules/**',
         'coverage/**',
-        'test/**',
         'tests/**',
         'evaluation/**',
         'public/**',

@@ -1,21 +1,21 @@
 /**
  * SSR Context Engineering & AI Guardrails — Automated Unit Tests (Mocked)
  *
- * Run with:   node test/context.test.js
+ * Run with:   node tests/legacy/context.test.js
  *             npm run test:context
  *
  * Uses mocked ResourceModel data and does NOT require a live PostgreSQL server
  * or live Google Gemini API calls.
  */
 
-const ResourceModel = require('../models/resourceModel');
-const { getSSRSystemInstruction } = require('../utils/ssrSystemInstruction');
+const ResourceModel = require('../../models/resourceModel');
+const { getSSRSystemInstruction } = require('../../utils/ssrSystemInstruction');
 const {
   MAX_CONTEXT_RESOURCES,
   MAX_CONTEXT_CHARS,
   getSSRContext
-} = require('../services/ssrContext.service');
-const { checkSSRQuestion } = require('../services/ssrGuardrails.service');
+} = require('../../services/ssrContext.service');
+const { checkSSRQuestion } = require('../../services/ssrGuardrails.service');
 
 const MOCK_CATALOG = [
   {
@@ -430,15 +430,15 @@ async function runTests() {
     console.log('\n[11] Compatibility with generateGeminiResponse interface');
     let capturedRequestConfig = null;
     const savedKey = process.env.GEMINI_API_KEY;
-    const geminiConfigPath = require.resolve('../config/gemini');
-    const geminiServicePath = require.resolve('../services/gemini.service');
+    const geminiConfigPath = require.resolve('../../config/gemini');
+    const geminiServicePath = require.resolve('../../services/gemini.service');
 
     try {
       process.env.GEMINI_API_KEY = 'mock-test-key';
       delete require.cache[geminiConfigPath];
       delete require.cache[geminiServicePath];
 
-      const geminiConfig = require('../config/gemini');
+      const geminiConfig = require('../../config/gemini');
       geminiConfig.createGeminiClient = () => ({
         model: 'gemini-3.5-flash-lite',
         ai: {
@@ -451,7 +451,7 @@ async function runTests() {
         }
       });
 
-      const { generateGeminiResponse } = require('../services/gemini.service');
+      const { generateGeminiResponse } = require('../../services/gemini.service');
       mockFindAllWithCatalog();
       const userMessage = 'Recommend a PostgreSQL resource';
       const guard = await checkSSRQuestion(userMessage);

@@ -1,9 +1,9 @@
 const assert = require('assert');
 
-const resourcePath = require.resolve('../models/resourceModel');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const analysisPath = require.resolve('../services/resourceAnalysis.service');
-const workerPath = require.resolve('../services/assessmentWorker.service');
+const resourcePath = require.resolve('../../models/resourceModel');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const analysisPath = require.resolve('../../services/resourceAnalysis.service');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
 const original = {
   resource: require.cache[resourcePath],
   job: require.cache[jobPath],
@@ -45,7 +45,7 @@ require.cache[analysisPath] = {
   }
 };
 delete require.cache[workerPath];
-const worker = require('../services/assessmentWorker.service');
+const worker = require('../../services/assessmentWorker.service');
 
 async function runTests() {
   const jobs = [1, 2, 3, 4].map((id) => worker.processOne(`worker-${id}`));

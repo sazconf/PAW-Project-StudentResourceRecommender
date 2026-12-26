@@ -578,7 +578,7 @@ flowchart LR
   PkgCfg["config/\n(db, gemini, telegram)"]
   PkgDB["database/\n(initDb.js, schema.sql, seed.sql, migrations/)"]
   PkgUI["views/ & public/\n(EJS templates, public/css, public/js)"]
-  PkgTests["tests/ & test/\n(unit, integration, week12Security, setup, fixtures)"]
+  PkgTests["tests/\n(unit, integration, legacy, setup, fixtures)"]
   PkgDocs["tugas/ & uml/\n(week11-tugas.md, week12-tugas.md,\nbehavior/, structural/)"]
 
   PkgRoot --> PkgRoutes

@@ -1,11 +1,11 @@
 /**
  * Phase 6A catalogue model tests with a mocked database adapter.
  *
- * Run with: node test/resourceCatalog.test.js
+ * Run with: node tests/legacy/resourceCatalog.test.js
  */
 
-const dbPath = require.resolve('../config/db');
-const modelPath = require.resolve('../models/resourceModel');
+const dbPath = require.resolve('../../config/db');
+const modelPath = require.resolve('../../models/resourceModel');
 const originalDbModule = require.cache[dbPath];
 const originalModelModule = require.cache[modelPath];
 
@@ -41,7 +41,7 @@ function mockDatabase() {
     }
   };
   delete require.cache[modelPath];
-  return require('../models/resourceModel');
+  return require('../../models/resourceModel');
 }
 
 async function runTests() {

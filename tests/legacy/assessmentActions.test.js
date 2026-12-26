@@ -1,9 +1,9 @@
 const assert = require('assert');
 
-const resourcePath = require.resolve('../models/resourceModel');
-const jobPath = require.resolve('../models/assessmentJobModel');
-const workerPath = require.resolve('../services/assessmentWorker.service');
-const controllerPath = require.resolve('../controllers/assessmentController');
+const resourcePath = require.resolve('../../models/resourceModel');
+const jobPath = require.resolve('../../models/assessmentJobModel');
+const workerPath = require.resolve('../../services/assessmentWorker.service');
+const controllerPath = require.resolve('../../controllers/assessmentController');
 const originalResource = require.cache[resourcePath];
 const originalJob = require.cache[jobPath];
 const originalWorker = require.cache[workerPath];
@@ -46,7 +46,7 @@ require.cache[workerPath] = {
   }
 };
 delete require.cache[controllerPath];
-const controller = require('../controllers/assessmentController');
+const controller = require('../../controllers/assessmentController');
 
 function response() {
   return {
