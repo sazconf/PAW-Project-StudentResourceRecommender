@@ -273,9 +273,6 @@ vitest.config.js                           Vitest runner and V8 coverage configu
 config/
   db.js                                    PostgreSQL pg.Pool connection manager
   gemini.js                                Google Gemini SDK client config (GEMINI_MODEL)
-  queryUnderstandingSystemInstruction.js   System prompt for AI Search query intent parsing
-  resourceAnalysisSystemInstruction.js     System prompt & injection fence for metadata extraction
-  ssrSystemInstruction.js                  Strict SSR-domain system prompt for conversational AI assistant
 
 controllers/
   apiController.js                         Resource CRUD, strict validation/ID parsing, export/import & recommendations
@@ -332,7 +329,10 @@ scripts/
   importResourcesCsv.js                    CLI CSV batch importer utility
 
 utils/
+  queryUnderstandingSystemInstruction.js   System prompt for AI Search query intent parsing
   recommendationService.js                 Search-history overlap & recency fallback scorer
+  resourceAnalysisSystemInstruction.js     System prompt & injection fence for metadata extraction
+  ssrSystemInstruction.js                  Strict SSR-domain system prompt for conversational AI assistant
 
 views/
   home.ejs                                 Unified AI Search landing page & 12-item preview

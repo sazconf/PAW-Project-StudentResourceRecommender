@@ -18,7 +18,7 @@ const {
   PROMPT_INJECTION_REPLY
 } = require('../services/ssrGuardrails.service');
 const { getSSRContext } = require('../services/ssrContext.service');
-const { getSSRSystemInstruction } = require('../config/ssrSystemInstruction');
+const { getSSRSystemInstruction } = require('../utils/ssrSystemInstruction');
 const { generateGeminiResponse } = require('../services/gemini.service');
 
 const MAX_HISTORY_TURNS = 10;

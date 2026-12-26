@@ -9,7 +9,7 @@
  */
 
 const ResourceModel = require('../models/resourceModel');
-const { getSSRSystemInstruction } = require('../config/ssrSystemInstruction');
+const { getSSRSystemInstruction } = require('../utils/ssrSystemInstruction');
 const {
   MAX_CONTEXT_RESOURCES,
   MAX_CONTEXT_CHARS,

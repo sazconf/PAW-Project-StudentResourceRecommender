@@ -592,7 +592,7 @@ async function runTests() {
     {
       const guardPath = require.resolve('../services/ssrGuardrails.service');
       const ctxPath = require.resolve('../services/ssrContext.service');
-      const sysPath = require.resolve('../config/ssrSystemInstruction');
+      const sysPath = require.resolve('../utils/ssrSystemInstruction');
       const gemPath = require.resolve('../services/gemini.service');
       const ctrlPath = require.resolve('../controllers/chatController');
 

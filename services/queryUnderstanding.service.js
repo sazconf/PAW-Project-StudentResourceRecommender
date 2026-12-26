@@ -1,7 +1,7 @@
 const { generateGeminiResponse } = require('./gemini.service');
 const {
   getQueryUnderstandingSystemInstruction
-} = require('../config/queryUnderstandingSystemInstruction');
+} = require('../utils/queryUnderstandingSystemInstruction');
 
 const MAX_QUERY_LENGTH = 500;
 const MAX_INTENT_TEXT_LENGTH = 120;

@@ -8,7 +8,7 @@
 const { generateGeminiResponse } = require('./gemini.service');
 const {
   getResourceAnalysisSystemInstruction
-} = require('../config/resourceAnalysisSystemInstruction');
+} = require('../utils/resourceAnalysisSystemInstruction');
 
 const MAX_TITLE_LENGTH = 255;
 const MAX_DESCRIPTION_LENGTH = 5000;
