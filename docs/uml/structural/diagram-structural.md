@@ -574,8 +574,8 @@ flowchart LR
   PkgCtrl["controllers/\n(webController, authController, apiController,\nassessmentController, chatController)"]
   PkgSvc["services/\n(ssrGuardrails, ssrContext, queryUnderstanding,\nresourceDiscovery, resourceAnalysis, resourceImport,\ngemini, assessmentWorker)"]
   PkgModel["models/\n(resourceModel, assessmentJobModel)"]
-  PkgUtil["utils/\n(recommendationService)"]
-  PkgCfg["config/\n(db, gemini, *SystemInstruction)"]
+  PkgUtil["utils/\n(recommendationService, *SystemInstruction)"]
+  PkgCfg["config/\n(db, gemini, telegram)"]
   PkgDB["database/\n(initDb.js, schema.sql, seed.sql, migrations/)"]
   PkgUI["views/ & public/\n(EJS templates, public/css, public/js)"]
   PkgTests["tests/ & test/\n(unit, integration, week12Security, setup, fixtures)"]
@@ -596,6 +596,7 @@ flowchart LR
 
   PkgSvc --> PkgModel
   PkgSvc --> PkgCfg
+  PkgSvc --> PkgUtil
 
   PkgModel --> PkgCfg
   PkgDB -.->|"Defines schema & seed"| PkgModel
