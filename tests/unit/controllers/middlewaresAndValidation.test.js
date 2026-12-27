@@ -34,6 +34,7 @@ function createMockRes() {
     res.redirectUrl = url;
     return res;
   });
+  res.setHeader = vi.fn();
   res.on = vi.fn((event, cb) => {
     if (event === 'finish') res._finishCallbacks.push(cb);
   });
@@ -229,16 +230,24 @@ describe('Middlewares & Input Validation', () => {
       expect(errSpy).toHaveBeenCalled();
     });
 
-    it('logs formatted timestamp, method, URL, and status code on response finish', () => {
+    it('sets X-Request-Id and emits structured JSON log without query strings on response finish', () => {
       const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const req = { method: 'GET', originalUrl: '/api/status?token=secret', headers: {} };
       const res = createMockRes();
       const next = vi.fn();
-      requestLogger({ method: 'GET', originalUrl: '/api/status' }, res, next);
+      requestLogger(req, res, next);
       expect(next).toHaveBeenCalledTimes(1);
+      expect(req.requestId).toMatch(/^req-[a-f0-9]{8}$/);
+      expect(res.setHeader).toHaveBeenCalledWith('X-Request-Id', req.requestId);
       res._finishCallbacks.forEach((cb) => cb());
-      expect(logSpy).toHaveBeenCalledWith(
-        expect.stringMatching(/^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] GET \/api\/status 200$/)
-      );
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      const parsed = JSON.parse(logSpy.mock.calls[0][0]);
+      expect(parsed.request_id).toBe(req.requestId);
+      expect(parsed.method).toBe('GET');
+      expect(parsed.path).toBe('/api/status');
+      expect(parsed.status).toBe(200);
+      expect(typeof parsed.response_time_ms).toBe('number');
+      expect(parsed.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     });
   });
 });
