@@ -25,6 +25,7 @@ const {
   normalizeUrl
 } = require('../services/resourceImport.service');
 const { notifyResourceCreated, sanitizeTelegramError } = require('../services/telegram.service');
+const { getMetricsSummary } = require('../services/metrics.service');
 
 const ALLOWED_DIFFICULTIES = ['Beginner', 'Intermediate', 'Advanced', 'Unknown'];
 const ALLOWED_RESOURCE_TYPES = [
@@ -765,7 +766,64 @@ async function getPersonalizedRecommendations(request, response, next) {
   }
 }
 
+/**
+ * GET /health
+ * Liveness probe confirming the Express process is running and responsive.
+ *
+ * @param {Object} request - Express request object.
+ * @param {Object} response - Express response object.
+ * @returns {Object} JSON liveness payload.
+ */
+function getHealth(request, response) {
+  return response.status(200).json({
+    status: 'ok',
+    service: 'smart-student-resource-recommender',
+    uptimeSeconds: Math.round(process.uptime()),
+    requestId: request.requestId || null,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * GET /ready
+ * Readiness probe verifying PostgreSQL connectivity before accepting traffic.
+ *
+ * @param {Object} request - Express request object.
+ * @param {Object} response - Express response object.
+ * @returns {Promise<Object>} JSON readiness payload (200 when ready, 503 otherwise).
+ */
+async function getReadiness(request, response) {
+  const dbCheck = await testConnection();
+  const isReady = Boolean(dbCheck && dbCheck.connected);
+  return response.status(isReady ? 200 : 503).json({
+    status: isReady ? 'ready' : 'not_ready',
+    database: isReady ? 'connected' : 'disconnected',
+    requestId: request.requestId || null,
+    timestamp: new Date().toISOString()
+  });
+}
+
+/**
+ * GET /api/metrics
+ * Expose in-memory request latency percentiles (p50, p95, p99), HTTP status
+ * counts, 4xx/5xx error counts, and process memory usage.
+ *
+ * @param {Object} request - Express request object.
+ * @param {Object} response - Express response object.
+ * @returns {Object} JSON performance metrics summary.
+ */
+function getMetrics(request, response) {
+  return response.status(200).json({
+    status: 'ok',
+    requestId: request.requestId || null,
+    ...getMetricsSummary()
+  });
+}
+
 module.exports = {
+  getHealth,
+  getReadiness,
+  getMetrics,
   getStatus,
   getAllResources,
   getResourceStats,

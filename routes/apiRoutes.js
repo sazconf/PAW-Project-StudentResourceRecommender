@@ -10,6 +10,7 @@ const {
 } = require('../controllers/assessmentController');
 const {
   getStatus,
+  getMetrics,
   getAllResources,
   getResourceStats,
   exportResourcesBackup,
@@ -29,8 +30,9 @@ const {
 
 const router = express.Router();
 
-// Health check
+// Health check & performance metrics
 router.get('/status', getStatus);
+router.get('/metrics', getMetrics);
 
 // Resource REST API (CRUD operations)
 router.get('/resources', getAllResources);

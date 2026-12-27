@@ -13,6 +13,7 @@ const authRoutes = require('./routes/authRoutes');
 const { ensureCsrfToken } = require('./middlewares/csrf');
 const { startAssessmentWorker } = require('./services/assessmentWorker.service');
 const { startTelegramBot, stopTelegramBot } = require('./bot/bot');
+const { getHealth, getReadiness } = require('./controllers/apiController');
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -38,6 +39,9 @@ app.use(express.json({ limit: '16kb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(requestLogger);
+
+app.get('/health', getHealth);
+app.get('/ready', getReadiness);
 
 app.use('/admin', authRoutes);
 app.use('/', webRoutes);
