@@ -70,11 +70,18 @@ class ResourceModel {
   }
 
   /**
-   * Retrieve one paginated resource catalogue page.
-   * @param {Object} filters
-   * @returns {Promise<{rows: Array, total: number}>}
+   * Build a parameterized PostgreSQL WHERE clause for catalogue queries.
+   * Reused by both `findPage()` and `findIds()` to prevent duplicated filter logic.
+   *
+   * @param {Object} [filters={}] - Catalogue filter criteria.
+   * @param {string} [filters.search] - Free-text search matched across title, subject, and keyword.
+   * @param {string} [filters.subject] - Case-insensitive exact subject match.
+   * @param {string} [filters.difficulty] - Case-insensitive exact difficulty match.
+   * @param {string} [filters.resourceType] - Exact resource type match.
+   * @param {string} [filters.analysisStatus] - Exact analysis status (`none` or `approved`).
+   * @returns {{ where: string, values: Array<*>, nextParamIndex: number }} Parameterized SQL fragment and bound values.
    */
-  static async findPage(filters = {}) {
+  static buildCatalogueFilterClause(filters = {}) {
     const conditions = [];
     const values = [];
     let paramIndex = 1;
@@ -104,7 +111,20 @@ class ResourceModel {
       values.push(filters.analysisStatus.trim());
     }
 
-    const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
+    return {
+      where: conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '',
+      values,
+      nextParamIndex: paramIndex
+    };
+  }
+
+  /**
+   * Retrieve one paginated resource catalogue page.
+   * @param {Object} [filters={}] - Catalogue filter, sort, and pagination parameters.
+   * @returns {Promise<{rows: Array<Object>, total: number}>} Matching page rows and total count.
+   */
+  static async findPage(filters = {}) {
+    const { where, values, nextParamIndex: paramIndex } = this.buildCatalogueFilterClause(filters);
     const countResult = await query(`SELECT COUNT(*) AS total FROM resources${where}`, values);
 
     const sortColumns = {
@@ -198,35 +218,7 @@ class ResourceModel {
    * @returns {Promise<number[]>}
    */
   static async findIds(filters = {}) {
-    const conditions = [];
-    const values = [];
-    let paramIndex = 1;
-    const search = typeof filters.search === 'string' ? filters.search.trim() : '';
-
-    if (search) {
-      conditions.push(
-        `(title ILIKE $${paramIndex} OR subject ILIKE $${paramIndex} OR keyword ILIKE $${paramIndex})`
-      );
-      values.push(`%${search}%`);
-      paramIndex += 1;
-    }
-    if (filters.subject) {
-      conditions.push(`LOWER(subject) = LOWER($${paramIndex++})`);
-      values.push(filters.subject.trim());
-    }
-    if (filters.difficulty) {
-      conditions.push(`LOWER(difficulty) = LOWER($${paramIndex++})`);
-      values.push(filters.difficulty.trim());
-    }
-    if (filters.resourceType) {
-      conditions.push(`resource_type = $${paramIndex++}`);
-      values.push(filters.resourceType.trim());
-    }
-    if (filters.analysisStatus) {
-      conditions.push(`analysis_status = $${paramIndex++}`);
-      values.push(filters.analysisStatus.trim());
-    }
-    const where = conditions.length ? ` WHERE ${conditions.join(' AND ')}` : '';
+    const { where, values } = this.buildCatalogueFilterClause(filters);
     const result = await query(`SELECT id FROM resources${where}`, values);
     return result.rows.map((row) => row.id);
   }

@@ -343,27 +343,30 @@ async function getResourceById(request, response, next) {
  * POST /api/resources
  * Create a new learning resource in PostgreSQL.
  */
-async function createResource(request, response, next) {
-  try {
-    const prepared = prepareResourcePayload(request.body);
-    const errors = [...prepared.errors, ...validateResourcePayload(prepared.payload)];
-    if (errors.length > 0) {
-      return response.status(400).json({
-        status: 'error',
-        message: 'Validation failed.',
-        errors
-      });
-    }
+/**
+ * Prepare, validate, and canonicalize a resource request body for create/update operations.
+ * Centralizes validation and difficulty normalization so `createResource` and
+ * `updateResource` share a single source of truth.
+ *
+ * @param {Object} body - Raw Express request body.
+ * @returns {{ errors: string[], data: Object|null }} Validation errors or normalized resource input.
+ */
+function buildValidatedResourceInput(body) {
+  const prepared = prepareResourcePayload(body);
+  const errors = [...prepared.errors, ...validateResourcePayload(prepared.payload)];
+  if (errors.length > 0) {
+    return { errors, data: null };
+  }
 
-    const { title, subject, keyword, difficulty, resource_type, description, url } = prepared.payload;
+  const { title, subject, keyword, difficulty, resource_type, description, url } = prepared.payload;
+  const matchedDifficulty =
+    ALLOWED_DIFFICULTIES.find(
+      (d) => d.toLowerCase() === difficulty.trim().toLowerCase()
+    ) || difficulty.trim();
 
-    // Standardize difficulty capitalization
-    const matchedDifficulty =
-      ALLOWED_DIFFICULTIES.find(
-        (d) => d.toLowerCase() === difficulty.trim().toLowerCase()
-      ) || difficulty.trim();
-
-    const created = await ResourceModel.create({
+  return {
+    errors: [],
+    data: {
       title,
       subject,
       keyword,
@@ -372,7 +375,22 @@ async function createResource(request, response, next) {
       description: description || '',
       url: url.trim(),
       analysisMetadata: prepared.approvedAnalysis
-    });
+    }
+  };
+}
+
+async function createResource(request, response, next) {
+  try {
+    const { errors, data } = buildValidatedResourceInput(request.body);
+    if (errors.length > 0) {
+      return response.status(400).json({
+        status: 'error',
+        message: 'Validation failed.',
+        errors
+      });
+    }
+
+    const created = await ResourceModel.create(data);
 
     // Notify Telegram admin asynchronously without failing or rolling back creation
     try {
@@ -413,8 +431,7 @@ async function updateResource(request, response, next) {
       });
     }
 
-    const prepared = prepareResourcePayload(request.body);
-    const errors = [...prepared.errors, ...validateResourcePayload(prepared.payload)];
+    const { errors, data } = buildValidatedResourceInput(request.body);
     if (errors.length > 0) {
       return response.status(400).json({
         status: 'error',
@@ -423,23 +440,7 @@ async function updateResource(request, response, next) {
       });
     }
 
-    const { title, subject, keyword, difficulty, resource_type, description, url } = prepared.payload;
-
-    const matchedDifficulty =
-      ALLOWED_DIFFICULTIES.find(
-        (d) => d.toLowerCase() === difficulty.trim().toLowerCase()
-      ) || difficulty.trim();
-
-    const updated = await ResourceModel.update(id, {
-      title,
-      subject,
-      keyword,
-      difficulty: matchedDifficulty,
-      resource_type: resource_type.trim(),
-      description: description || '',
-      url: url.trim(),
-      analysisMetadata: prepared.approvedAnalysis
-    });
+    const updated = await ResourceModel.update(id, data);
 
     return response.json({
       status: 'success',
