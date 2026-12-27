@@ -33,7 +33,8 @@
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:all": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "load:test": "node scripts/loadTest.js"
   },
   "keywords": [],
   "type": "commonjs",
