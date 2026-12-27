@@ -12,16 +12,18 @@ SSR follows a layered **Express MVC + Service + Data Access Model** architecture
 - **Views & Frontend:** EJS `^7.0.2` templates with modular partials (`views/partials/`), Bootstrap `5.3.3` + Bootstrap Icons (`cdn.jsdelivr.net`), vanilla client modules (`public/js/*.js`), shared recommendation card helper (`window.ssrResourceCards` in `public/js/app.js`), and browser `localStorage` search history.
 - **Database:** PostgreSQL (`pg` `^8.23.1`, `pg.Pool` max 20 connections in `config/db.js`) with tables `resources`, `resource_assessment_jobs`, and `assessment_queue_control`, initialized via `database/schema.sql` and incremental scripts in `database/migrations/`.
 - **AI Integration:** Google Gemini API via `@google/genai` `^2.32.0` (`config/gemini.js`, `GEMINI_MODEL` defaulting to `gemini-3.5-flash-lite`) powering conversational assistance (`services/gemini.service.js`), search intent parsing (`services/queryUnderstanding.service.js`), and single/batch resource analysis (`services/resourceAnalysis.service.js`).
+- **Messaging & Notifications:** Telegram Bot API via `node-telegram-bot-api` `^2.5.0` (v2 Long Polling API: `{ Bot, Api }`) in `bot/` and `services/telegram.service.js` for admin commands (`/start`, `/stats`, `/recent`) and automatic resource-creation alerts.
+- **Observability & Load Testing:** Structured JSON request logging with `X-Request-Id` correlation (`middlewares/requestLogger.js`), bounded in-memory metrics (`services/metrics.service.js`: `p50`/`p95`/`p99`, HTTP status counts, `4xx`/`5xx`, RSS/heap memory), liveness/readiness probes (`GET /health`, `GET /ready`), `GET /api/metrics`, and concurrent HTTP benchmarking (`scripts/loadTest.js`).
 - **Authentication, CSRF & Uploads:** `express-session`, `bcryptjs`, synchronizer-token CSRF (`middlewares/csrf.js`), login rate limiting (`express-rate-limit`), and in-memory CSV/XLSX processing (`multer`, `read-excel-file`, `write-excel-file`).
 - **Testing & Security Verification:** Vitest `^5.1.2`, Supertest `^7.3.2`, `@vitest/coverage-v8`, plus standalone legacy verification scripts under `tests/legacy/` and an offline benchmark in `evaluation/`.
 
-For detailed architecture and workflow models, see the UML documentation in [`uml/structural/diagram-structural.md`](./uml/structural/diagram-structural.md) and [`uml/behavior/diagram-behavior.md`](./uml/behavior/diagram-behavior.md).
+For detailed architecture and workflow models, see the UML documentation in [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md) and [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md).
 
 ---
 
-## Weekly Development History (Week 7 – Week 12)
+## Weekly Development History (Week 7 – Week 15)
 
-> **Documentation Scope Note:** Historical milestones for **Weeks 7–10** are reconstructed from Git commit history, existing `README` records, and source modules—there are no separate weekly Markdown reports for Weeks 7–10 in `tugas/`. Formal assignment reports with verification screenshots begin in **Week 11** ([`tugas/week11-tugas.md`](./tugas/week11-tugas.md)) and **Week 12** ([`tugas/week12-tugas.md`](./tugas/week12-tugas.md)).
+> **Documentation Scope Note:** Historical milestones for **Weeks 7–10** are reconstructed from Git commit history, existing `README` records, and source modules—there are no separate weekly Markdown reports for Weeks 7–10. Formal assignment reports with verification screenshots live under `docs/tugas/` starting from **Week 11** ([`docs/tugas/week11-tugas.md`](./docs/tugas/week11-tugas.md)).
 
 ### Week 7 — Express MVC Foundation & Frontend Discovery
 - Configured Express server in `app.js` with MVC directory separation (`controllers/`, `routes/`, `views/`, `middlewares/`, `public/`).
@@ -60,7 +62,21 @@ Week 9 expanded SSR across four collaborative developer tracks plus resource dis
   - Added [`middlewares/securityHeaders.js`](./middlewares/securityHeaders.js) and disabled `X-Powered-By` in `app.js`.
   - Hardened `validateResourcePayload()` (string type and `<= 5000` char limit on `description`, `<= 2048` char and `new URL()` `http:`/`https:` scheme check on `url`) and replaced permissive `parseInt` ID parsing with strict regex-based `parsePositiveResourceId()` (`/^\d+$/`) in `controllers/apiController.js`.
   - Added `safeExternalUrl()` protocol enforcement in `public/js/manage.js` for rendered admin table links.
-- Authored full Behavioral and Structural UML diagrams in [`uml/behavior/diagram-behavior.md`](./uml/behavior/diagram-behavior.md) and [`uml/structural/diagram-structural.md`](./uml/structural/diagram-structural.md).
+- Authored full Behavioral and Structural UML diagrams in [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md) and [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md).
+
+### Week 13 — Generative AI Evaluation & Error Handling
+- Refactored `config/gemini.js`, `services/gemini.service.js` (`getLastUsageMetadata()`), and `controllers/chatController.js` to classify `CONFIGURATION_ERROR` (`HTTP 503`), `RATE_LIMIT_ERROR` (`HTTP 502`), and `TIMEOUT_ERROR` (`HTTP 504`) dynamically without exposing secrets.
+- Evaluated Normal, Ambiguous, Out-of-Context, and Prompt-Injection inputs, 5x end-to-end latency (`1791 ms` median), 3x prompt consistency, and live Gemini token usage in [`docs/tugas/week13-tugas.md`](./docs/tugas/week13-tugas.md) backed by `tests/integration/week13AiEvaluation.test.js`.
+
+### Week 14 — Telegram Bot Integration (Long Polling) & UI Redesign
+- Added `node-telegram-bot-api` (`^2.5.0`) Long Polling integration (`config/telegram.js`, `services/telegram.service.js`, `bot/bot.js`, `bot/handlers/`) with public `/start`, admin-only `/stats` and `/recent` (reusing `ResourceModel.getStats()` and `ResourceModel.findPage()`), redacted error logging, and non-blocking `POST /api/resources` notifications.
+- Isolated Telegram polling from Vitest (`tests/setup/test-setup.js`, `tests/integration/week14Telegram.test.js`) and documented setup & screenshot checklist in [`docs/tugas/week14-tugas.md`](./docs/tugas/week14-tugas.md).
+- Redesigned the SSR frontend (`public/css/style.css`, `views/home.ejs`, `public/js/app.js`, `public/js/assistant.js`) with a modern academic SaaS palette, semantic difficulty badges, and pure-DOM `**bold**` formatting in AI replies.
+
+### Week 15 — Code Review, Refactoring, E2E Testing, Performance Monitoring & Load Testing
+- **Refactoring Session 1:** Extracted `ResourceModel.buildCatalogueFilterClause()` in `models/resourceModel.js` (reused by `findPage()` and `findIds()`) and `buildValidatedResourceInput()` in `controllers/apiController.js` (reused by `createResource()` and `updateResource()`).
+- **Refactoring Session 2:** Added `services/metrics.service.js`, upgraded `middlewares/requestLogger.js` with `X-Request-Id`, `hrtime` duration tracking, and structured JSON logging (without query strings/secrets), and added `GET /health`, `GET /ready`, and `GET /api/metrics`.
+- **Testing & Load Benchmarking:** Added `scripts/loadTest.js` (`npm run load:test`), `tests/integration/week15E2eMonitoring.test.js`, JSDoc across refactored modules, and full Week 15 report in [`docs/tugas/week15-tugas.md`](./docs/tugas/week15-tugas.md).
 
 ---
 
@@ -141,6 +157,9 @@ Database Name: `student_resource_recommender` — defined in [`database/schema.s
 
 | Method | Endpoint | Auth / Protection | Description | Status Codes |
 |---|---|---|---|---|
+| `GET` | `/health` | Public | Liveness probe confirming Express server process is running | `200` |
+| `GET` | `/ready` | Public | Readiness probe checking PostgreSQL connectivity | `200`, `503` |
+| `GET` | `/api/metrics` | Public | Runtime latency percentiles (`p50`/`p95`/`p99`), status/error counts & memory usage | `200` |
 | `GET` | `/api/status` | Public | Service health & PostgreSQL connectivity probe | `200` |
 | `GET` | `/api/resources` | Public | List resources, or server-paginated result when `page` or `limit` is provided | `200` |
 | `GET` | `/api/produk` | Public | Backward-compatible alias for `GET /api/resources` | `200` |
@@ -190,6 +209,8 @@ Create `.env` in the project root (starting from [`.env.example`](./.env.example
 | `DB_NAME` | Yes | `student_resource_recommender` | PostgreSQL database name in [`.env.example`](./.env.example); `config/db.js` checks `DB_NAME \|\| DB_DATABASE \|\| DB_DATEBASE` (legacy typo fallback) |
 | `GEMINI_API_KEY` | For AI features | — | Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) |
 | `GEMINI_MODEL` | No | `gemini-3.5-flash-lite` | Gemini model identifier |
+| `TELEGRAM_BOT_TOKEN` | For Telegram bot | — | Bot token issued by `@BotFather` (required for Long Polling and notifications) |
+| `TELEGRAM_CHAT_ID` | For Telegram admin | — | Authorized administrator Telegram chat ID for `/stats`, `/recent`, and resource alerts |
 | `ADMIN_USERNAME` | For `/manage` | — | Administrator login username |
 | `ADMIN_PASSWORD_HASH` | For `/manage` | — | `bcryptjs` password hash for administrator login |
 | `SESSION_SECRET` | Recommended | Random 32-byte hex per process | Secret used by `express-session` |
@@ -225,19 +246,16 @@ npm run test:unit          # Vitest unit tests (tests/unit/)
 npm run test:integration   # Vitest + Supertest integration & security tests (tests/integration/)
 npm run test:all           # Complete Vitest suite (unit + integration)
 npm run test:coverage      # Full Vitest suite + V8 coverage report (npx vitest run --coverage)
+npm run load:test          # Concurrent HTTP load test against live localhost:3000 (scripts/loadTest.js)
 ```
 
 - **Historical Baseline vs. Latest Audited Results:**
-  - **Week 11 Baseline ([`tugas/week11-tugas.md`](./tugas/week11-tugas.md)):** `14 test files passed`, **`83 passed`** (`65` unit + `18` integration), V8 coverage `82.87%` statements / `74.82%` branches / `89.85%` functions / `84.17%` lines.
-  - **Latest Week 12 Audited Run (`npx vitest run --coverage`):**
-    - **Suites Passed:** `15 passed (15)` (`10` unit test files = `65` tests; `5` integration test files = `32` integration tests total, including `14` additional security tests in `tests/integration/week12Security.test.js`).
-    - **Total Tests Passed:** **`97 passed (97)`** (`0 failed`).
-    - **V8 Server-Side Code Coverage (`app.js`, `config/`, `controllers/`, `middlewares/`, `models/`, `routes/`, `services/`, `utils/`):**
-      - **Statements:** `83.39%` (`1838 / 2204`)
-      - **Branches:** `75.66%` (`1452 / 1919`)
-      - **Functions:** `89.91%` (`303 / 337`)
-      - **Lines:** `84.71%` (`1757 / 2074`)
-    - *Note:* Week 12 security integration tests verify real Express routing, middleware headers, EJS rendering, payload validation, and SQL parameterization against mocked `db.pool` and mocked `@google/genai` responses—not live database penetration testing.
+  - **Week 11 Baseline ([`docs/tugas/week11-tugas.md`](./docs/tugas/week11-tugas.md)):** `14 test files passed`, **`83 passed`** (`65` unit + `18` integration), V8 coverage `82.87%` statements / `74.82%` branches / `89.85%` functions / `84.17%` lines.
+  - **Week 12 Security Run ([`docs/tugas/week12-tugas.md`](./docs/tugas/week12-tugas.md)):** `15 passed (15)` test files, **`97 passed (97)`** (`65` unit + `32` integration, including `14` security tests).
+  - **Week 13 AI Evaluation ([`docs/tugas/week13-tugas.md`](./docs/tugas/week13-tugas.md)):** `16 passed (16)` test files, **`102 passed (102)`**.
+  - **Week 14 Telegram Integration ([`docs/tugas/week14-tugas.md`](./docs/tugas/week14-tugas.md)):** `17 passed (17)` test files, **`111 passed (111)`**.
+  - **Current Week 15 Suite (`npx vitest run`):** **`18 passed (18)`** test files (**`10`** unit + **`8`** integration), **`114 passed (114)`** tests (`0 failed`).
+    - *Note:* Automated Vitest suites verify Express routing, middleware headers, EJS rendering, payload validation, SQL parameterization, mocked Telegram authorization, and monitoring probes against isolated mocks (`tests/setup/test-setup.js`). Live load testing and PostgreSQL checks are run separately via `npm run load:test` against `http://localhost:3000`.
 
 ### Legacy Standalone Node Verification & Evaluation Scripts (`tests/legacy/`, `evaluation/`)
 ```bash
@@ -254,10 +272,13 @@ There are `23` standalone test files under `tests/legacy/`: `22` mapped to `npm 
 
 | Deliverable | Document Link | Evidence & Coverage |
 |---|---|---|
-| **Week 11 — Testing & Coverage Report** | [`tugas/week11-tugas.md`](./tugas/week11-tugas.md) | Unit tests (`65`), integration tests (`18`), and V8 coverage report screenshots ([`unit-testing.png`](./tugas/screenshots/unit-testing.png), [`integration-testing.png`](./tugas/screenshots/integration-testing.png), [`code-coverage.png`](./tugas/screenshots/code-coverage.png)) |
-| **Week 12 — Application Security Report** | [`tugas/week12-tugas.md`](./tugas/week12-tugas.md) | Input validation, sanitization, HTML escaping, SQL injection & XSS/CSP testing with screenshots ([`week12-input-validation.png`](./tugas/screenshots/week12-input-validation.png), [`week12-input-sanitization.png`](./tugas/screenshots/week12-input-sanitization.png), [`week12-html-escaping.png`](./tugas/screenshots/week12-html-escaping.png), [`week12-sql-injection.png`](./tugas/screenshots/week12-sql-injection.png), [`week12-xss.png`](./tugas/screenshots/week12-xss.png)) |
-| **Behavioral UML Diagrams** | [`uml/behavior/diagram-behavior.md`](./uml/behavior/diagram-behavior.md) | Use Case, 4 Activity, 3 Sequence, and 1 Assessment State Machine Mermaid diagram (`9` diagrams) |
-| **Structural UML Diagrams** | [`uml/structural/diagram-structural.md`](./uml/structural/diagram-structural.md) | Class/Module, Component, Package, and Deployment Mermaid diagrams (`4` diagrams) |
+| **Week 11 — Testing & Coverage Report** | [`docs/tugas/week11-tugas.md`](./docs/tugas/week11-tugas.md) | Unit tests (`65`), integration tests (`18`), and V8 coverage report screenshots |
+| **Week 12 — Application Security Report** | [`docs/tugas/week12-tugas.md`](./docs/tugas/week12-tugas.md) | Input validation, sanitization, HTML escaping, SQL injection & XSS/CSP testing with screenshots |
+| **Week 13 — Generative AI Evaluation** | [`docs/tugas/week13-tugas.md`](./docs/tugas/week13-tugas.md) | Normal/ambiguous/out-of-context inputs, error handling (`503`/`502`), latency, consistency & token usage |
+| **Week 14 — Telegram Bot Integration** | [`docs/tugas/week14-tugas.md`](./docs/tugas/week14-tugas.md) | Long Polling v2 setup, `/start`, `/stats`, `/recent`, auth & resource creation notifications |
+| **Week 15 — Review, Refactor, E2E & Performance** | [`docs/tugas/week15-tugas.md`](./docs/tugas/week15-tugas.md) | Code review, 2 refactorings, E2E checks, load test table, log analysis & JSDoc summary |
+| **Behavioral UML Diagrams** | [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md) | Use Case, Activity, Sequence, and State Machine Mermaid diagrams (`2.1`–`2.4`) |
+| **Structural UML Diagrams** | [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md) | Class/Module, Object, Component, Deployment (`1.1`–`1.4`), plus Appendix Package diagram |
 | **Resource Discovery Benchmark** | [`evaluation/RESOURCE_DISCOVERY_EVALUATION.md`](./evaluation/RESOURCE_DISCOVERY_EVALUATION.md) | 13-query offline ranking evaluation methodology & metrics |
 
 ---
@@ -273,6 +294,11 @@ vitest.config.js                           Vitest runner and V8 coverage configu
 config/
   db.js                                    PostgreSQL pg.Pool connection manager
   gemini.js                                Google Gemini SDK client config (GEMINI_MODEL)
+  telegram.js                              Telegram Bot token/chat ID config & fail-closed isAdminChat
+
+bot/
+  bot.js                                   Long Polling v2 bot entrypoint & idempotent singleton startup
+  handlers/                                start.handler.js, stats.handler.js, recent.handler.js
 
 controllers/
   apiController.js                         Resource CRUD, strict validation/ID parsing, export/import & recommendations
@@ -292,22 +318,24 @@ middlewares/
   chatValidation.js                        Message & bounded 10-turn history validation
   csrf.js                                  Session-bound timingSafeEqual CSRF verification
   errorHandler.js                          Centralized HTML/JSON error handler
-  requestLogger.js                         Timestamped HTTP request logger
+  requestLogger.js                         X-Request-Id, hrtime latency tracking & structured JSON logger
   securityHeaders.js                       Baseline CSP, X-Content-Type-Options, X-Frame-Options & Referrer-Policy
 
 models/
   assessmentJobModel.js                    PostgreSQL job queue state machine, SKIP LOCKED claim & HTTP 429 fail-stop
-  resourceModel.js                         Parameterized PostgreSQL queries ($1..$N), allowlisted sorting & duplicate checks
+  resourceModel.js                         Parameterized PostgreSQL queries ($1..$N), shared filter builder & allowlisted sort
 
 services/
   assessmentWorker.service.js              Bounded-concurrency background worker with pauseOnStartup
-  gemini.service.js                        Reusable Gemini generator with timeout & error classification
+  gemini.service.js                        Reusable Gemini generator with timeout, usageMetadata & error classification
+  metrics.service.js                       Bounded in-memory latency percentiles (p50/p95/p99), error counts & memory stats
   queryUnderstanding.service.js            Query intent parser with deterministic local fallback
   resourceAnalysis.service.js              Single-resource Gemini metadata analyzer & schema validator
   resourceDiscovery.service.js             PostgreSQL-grounded ranking engine using approved AI metadata
   resourceImport.service.js                CSV/XLSX importer, duplicate checker & two-sheet XLSX backup exporter
   ssrContext.service.js                    Context retrieval, Unicode sanitization & DB untrusted-data framing
   ssrGuardrails.service.js                 Prompt-injection detection & strict SSR-only intent classifier
+  telegram.service.js                      Telegram v2 Bot/Api client, token redaction & non-throwing notifications
 
 database/
   schema.sql                               Complete PostgreSQL schema (resources, queue jobs, queue control)
@@ -327,6 +355,7 @@ evaluation/
 
 scripts/
   importResourcesCsv.js                    CLI CSV batch importer utility
+  loadTest.js                              Concurrent HTTP load testing script (p50/p95/p99, RPS & status table)
 
 utils/
   queryUnderstandingSystemInstruction.js   System prompt for AI Search query intent parsing
@@ -376,14 +405,13 @@ tests/
     resourceManagement.test.js             Admin CRUD, XLSX export/import, bulk delete & assessment queue tests
     resources.test.js                      Public status, paginated catalogue, recommendations & discovery tests
     week12Security.test.js                 Week 12 validation, sanitization, HTML escaping, SQLi, XSS & CSP tests
+    week13AiEvaluation.test.js             Week 13 input/guardrail, usageMetadata & Gemini error handling tests
+    week14Telegram.test.js                 Week 14 Telegram Long Polling, auth & notification failure safety tests
+    week15E2eMonitoring.test.js            Week 15 E2E journeys, /health, /ready, /api/metrics & X-Request-Id tests
 
-tugas/
-  week11-tugas.md                          Week 11 Testing & Code Coverage report
-  week12-tugas.md                          Week 12 Application Security Testing & Protections report
-  screenshots/                             Week 11 (unit-testing, integration-testing, code-coverage.png)
-                                           & Week 12 (week12-*.png) verification screenshots
-
-uml/
-  behavior/diagram-behavior.md             9 Behavioral UML Mermaid diagrams (Use Case, Activity, Sequence, State)
-  structural/diagram-structural.md         4 Structural UML Mermaid diagrams (Class/Module, Component, Package, Deployment)
+docs/
+  tugas/                                   Weekly reports (week11-tugas.md through week15-tugas.md) & screenshots/
+  uml/
+    behavior/diagram-behavior.md           Behavioral UML Mermaid diagrams (2.1 Use Case to 2.4 State Machine)
+    structural/diagram-structural.md       Structural UML Mermaid diagrams (1.1 Class to 1.4 Deployment + Appendix)
 ```
