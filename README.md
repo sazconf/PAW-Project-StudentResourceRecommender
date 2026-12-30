@@ -277,6 +277,7 @@ There are `23` standalone test files under `tests/legacy/`: `22` mapped to `npm 
 | **Week 13 — Generative AI Evaluation** | [`docs/tugas/week13-tugas.md`](./docs/tugas/week13-tugas.md) | Normal/ambiguous/out-of-context inputs, error handling (`503`/`502`), latency, consistency & token usage |
 | **Week 14 — Telegram Bot Integration** | [`docs/tugas/week14-tugas.md`](./docs/tugas/week14-tugas.md) | Long Polling v2 setup, `/start`, `/stats`, `/recent`, auth & resource creation notifications |
 | **Week 15 — Review, Refactor, E2E & Performance** | [`docs/tugas/week15-tugas.md`](./docs/tugas/week15-tugas.md) | Code review, 2 refactorings, E2E checks, load test table, log analysis & JSDoc summary |
+| **Week 16 — Project Closure Report (UCP CPMK53)** | [`docs/tugas/project-closure-report.md`](./docs/tugas/project-closure-report.md) | Full semester Design/Implement/Evaluate summary, ERD, API contract, P11–P15 recap, Lampiran A & E2E video |
 | **Behavioral UML Diagrams** | [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md) | Use Case, Activity, Sequence, and State Machine Mermaid diagrams (`2.1`–`2.4`) |
 | **Structural UML Diagrams** | [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md) | Class/Module, Object, Component, Deployment (`1.1`–`1.4`), plus Appendix Package diagram |
 | **Resource Discovery Benchmark** | [`evaluation/RESOURCE_DISCOVERY_EVALUATION.md`](./evaluation/RESOURCE_DISCOVERY_EVALUATION.md) | 13-query offline ranking evaluation methodology & metrics |

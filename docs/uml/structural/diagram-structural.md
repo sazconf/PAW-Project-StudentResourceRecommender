@@ -2,7 +2,7 @@
 
 This document describes the static module architecture, component boundaries, repository package organization, runtime/test deployment topology, and concrete runtime object snapshots of the **Smart Student Resource Recommender (SSR)** based strictly on the verified codebase.
 
-> **Entry Point Note:** SSR boots directly from [`app.js`](../../app.js) (`"main": "app.js"` in [`package.json`](../../package.json)); there is no separate `server.js` file. CommonJS modules export function collections (controllers, middlewares, services, routes), two ES6 static model classes (`ResourceModel`, `AssessmentJobModel`), and two custom `Error` subclasses (`QueryUnderstandingError`, `ResourceAnalysisError`).
+> **Entry Point Note:** SSR boots directly from [`app.js`](../../../app.js) (`"main": "app.js"` in [`package.json`](../../../package.json)); there is no separate `server.js` file. CommonJS modules export function collections (controllers, middlewares, services, routes), two ES6 static model classes (`ResourceModel`, `AssessmentJobModel`), and two custom `Error` subclasses (`QueryUnderstandingError`, `ResourceAnalysisError`).
 
 ---
 
@@ -389,7 +389,7 @@ classDiagram
 ```
 
 ### Runtime Object Snapshot Notes
-- **How it complements the Class and Module Diagram:** While Section 1.1 models SSR's static modules, classes (`ResourceModel`, `AssessmentJobModel`), and method signatures, this Object Diagram illustrates concrete named instances (`objectName : Type`) and attribute values populated during runtime execution—grounded directly against [`database/schema.sql`](../../database/schema.sql), [`controllers/chatController.js`](../../controllers/chatController.js), and [`services/gemini.service.js`](../../services/gemini.service.js).
+- **How it complements the Class and Module Diagram:** While Section 1.1 models SSR's static modules, classes (`ResourceModel`, `AssessmentJobModel`), and method signatures, this Object Diagram illustrates concrete named instances (`objectName : Type`) and attribute values populated during runtime execution—grounded directly against [`database/schema.sql`](../../../database/schema.sql), [`controllers/chatController.js`](../../../controllers/chatController.js), and [`services/gemini.service.js`](../../../services/gemini.service.js).
 
 ---
 
@@ -553,12 +553,12 @@ flowchart LR
 ```
 
 ### Runtime & CSP Security Notes
-- **Content Security Policy Scope & Limitations:** [`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) currently configures:
+- **Content Security Policy Scope & Limitations:** [`middlewares/securityHeaders.js`](../../../middlewares/securityHeaders.js) currently configures:
   - `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
   - `style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`
   - Plus `default-src 'self'`, `font-src 'self' https://cdn.jsdelivr.net data:`, `img-src 'self' data: https:`, `connect-src 'self'`, `frame-ancestors 'none'`, `base-uri 'self'`, and `form-action 'self'`.
-  - Because `'unsafe-inline'` is present in both `script-src` and `style-src` (required for the inline `window.ssrFetch` CSRF helper in [`views/partials/layoutEnd.ejs`](../../views/partials/layoutEnd.ejs#L5-L15) and inline `style="..."` attributes in [`views/manage.ejs`](../../views/manage.ejs)), this policy acts as a **baseline defense** rather than a strict nonce/hash CSP. Strict XSS defense therefore depends on server-side validation, EJS `<%= %>` escaping, `escapeHtml()`, `safeExternalUrl()`, and `message.textContent`.
-- **Database & AI Isolation in Automated Tests:** During `npm run test:all` / `npx vitest run --coverage`, [`tests/setup/test-setup.js`](../../tests/setup/test-setup.js) intercepts `@google/genai` in Node's `require.cache` and stubs `db.pool.query` / `db.pool.connect` to throw if any test forgets to provide a mock, protecting both the PostgreSQL development database and Gemini API quota.
+  - Because `'unsafe-inline'` is present in both `script-src` and `style-src` (required for the inline `window.ssrFetch` CSRF helper in [`views/partials/layoutEnd.ejs`](../../../views/partials/layoutEnd.ejs#L5-L15) and inline `style="..."` attributes in [`views/manage.ejs`](../../../views/manage.ejs)), this policy acts as a **baseline defense** rather than a strict nonce/hash CSP. Strict XSS defense therefore depends on server-side validation, EJS `<%= %>` escaping, `escapeHtml()`, `safeExternalUrl()`, and `message.textContent`.
+- **Database & AI Isolation in Automated Tests:** During `npm run test:all` / `npx vitest run --coverage`, [`tests/setup/test-setup.js`](../../../tests/setup/test-setup.js) intercepts `@google/genai` in Node's `require.cache` and stubs `db.pool.query` / `db.pool.connect` to throw if any test forgets to provide a mock, protecting both the PostgreSQL development database and Gemini API quota.
 
 ---
 

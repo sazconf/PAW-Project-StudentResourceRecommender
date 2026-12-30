@@ -6,8 +6,11 @@ Laporan ini mendokumentasikan hasil pengujian kualitas keluaran AI generatif, ke
 
 ## 1. Identitas
 
-- **Nama:** MD Sazzad Hossain Sohag (Git author: `sazconf`)
-- **NIM:** - *(belum tercantum di repositori; dapat diisi sesuai data akademik mahasiswa)*
+- **Anggota Kelompok & NIM:**
+  - MD Sazzad Hossain Sohag (`20240140253`) — Git author: `sazconf`
+  - Mohammed Mansoor Abdullah Ab (`20240140145`)
+  - Nimra Tariq (`20240140146`)
+  - Muhammad Ilyas (`20240140147`)
 - **Tautan repositori:** https://github.com/sazconf/PAW-Project-StudentResourceRecommender
 - **Tanggal pengujian:** 7 Desember 2026
 - **Provider yang dipakai:** `gemini` (`@google/genai`, model `gemini-3.5-flash-lite`, `temperature: 0.2`, `topP: 0.9`, `maxOutputTokens: 2048`) dengan konteks data dari database PostgreSQL `student_resource_recommender` (608 resource belajar aktif).
@@ -53,7 +56,7 @@ Pengujian dilakukan langsung pada antarmuka web `http://localhost:3000/assistant
 
 ### A. Pengujian Error Handling API AI
 
-Untuk memastikan aplikasi tidak mengalami *crash*, tetap informatif bagi pengguna, serta tidak membocorkan informasi sensitif (seperti `GEMINI_API_KEY` atau *stack trace*), dua skenario kegagalan diuji baik melalui pengujian integrasi otomatis ([`tests/integration/week13AiEvaluation.test.js`](../tests/integration/week13AiEvaluation.test.js)) maupun simulasi server Express terisolasi pada UI `/assistant`:
+Untuk memastikan aplikasi tidak mengalami *crash*, tetap informatif bagi pengguna, serta tidak membocorkan informasi sensitif (seperti `GEMINI_API_KEY` atau *stack trace*), dua skenario kegagalan diuji baik melalui pengujian integrasi otomatis ([`tests/integration/week13AiEvaluation.test.js`](../../tests/integration/week13AiEvaluation.test.js)) maupun simulasi server Express terisolasi pada UI `/assistant`:
 
 1. **Environment Variable Tidak Tersedia (`GEMINI_API_KEY` kosong/tidak diatur):**
    - `config/gemini.js` membaca `process.env.GEMINI_API_KEY` secara dinamis per pemanggilan melalui `getGeminiApiKey()` dan `validateConfig()`.

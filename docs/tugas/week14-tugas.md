@@ -3,7 +3,7 @@
 **Project:** Smart Student Resource Recommender (SSR)  
 **Repository:** https://github.com/sazconf/PAW-Project-StudentResourceRecommender  
 **Library:** `node-telegram-bot-api` (`^2.5.0`, Long Polling v2 CommonJS API: `{ Bot, Api }`)  
-**Status:** Implemented and verified with mocked automated tests. Live Telegram bot interaction and screenshots require manual verification with your real bot token and chat ID.
+**Status:** Implemented, verified with mocked automated tests, and tested live against Telegram for `/start` and automatic resource-creation notifications (see screenshot below). Additional live screenshots for `/stats`, `/recent`, and unauthorized chat rejection can still be added if desired.
 
 ---
 
@@ -29,14 +29,14 @@ The Telegram integration follows SSR's existing layered CommonJS structure (`con
 
 | File | Responsibility |
 | :--- | :--- |
-| [`config/telegram.js`](../config/telegram.js) | Reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` dynamically from `process.env`; exposes `isTelegramConfigured()`, `isTelegramNotificationConfigured()`, and fail-closed `isAdminChat(chatId)`. |
-| [`services/telegram.service.js`](../services/telegram.service.js) | Manages the v2 `Bot` singleton and `Api` client, redacts tokens in error logs (`sanitizeTelegramError`), formats resource notifications (`formatResourceCreatedMessage`), and exposes non-throwing `notifyResourceCreated(resource)`. |
-| [`bot/handlers/start.handler.js`](../bot/handlers/start.handler.js) | Handles `/start` by listing available commands and basic usage instructions without exposing tokens or admin chat IDs. |
-| [`bot/handlers/stats.handler.js`](../bot/handlers/stats.handler.js) | Handles admin-only `/stats` using existing `ResourceModel.getStats()`. |
-| [`bot/handlers/recent.handler.js`](../bot/handlers/recent.handler.js) | Handles admin-only `/recent` using existing `ResourceModel.findPage({ sort: 'newest', page: 1, limit: 5 })`. |
-| [`bot/bot.js`](../bot/bot.js) | Registers `/start`, `/stats`, `/recent`, and `bot.catch(...)`, and starts Long Polling at most once while skipping startup when `NODE_ENV === 'test'`. |
-| [`app.js`](../app.js) | Calls `startTelegramBot()` inside `if (require.main === module)` after `app.listen(...)` and calls `stopTelegramBot()` on `SIGTERM`. |
-| [`controllers/apiController.js`](../controllers/apiController.js) | Triggers `await notifyResourceCreated(created)` after `ResourceModel.create(...)` in `createResource`, wrapped so notification failures never undo or fail HTTP `201`. |
+| [`config/telegram.js`](../../config/telegram.js) | Reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` dynamically from `process.env`; exposes `isTelegramConfigured()`, `isTelegramNotificationConfigured()`, and fail-closed `isAdminChat(chatId)`. |
+| [`services/telegram.service.js`](../../services/telegram.service.js) | Manages the v2 `Bot` singleton and `Api` client, redacts tokens in error logs (`sanitizeTelegramError`), formats resource notifications (`formatResourceCreatedMessage`), and exposes non-throwing `notifyResourceCreated(resource)`. |
+| [`bot/handlers/start.handler.js`](../../bot/handlers/start.handler.js) | Handles `/start` by listing available commands and basic usage instructions without exposing tokens or admin chat IDs. |
+| [`bot/handlers/stats.handler.js`](../../bot/handlers/stats.handler.js) | Handles admin-only `/stats` using existing `ResourceModel.getStats()`. |
+| [`bot/handlers/recent.handler.js`](../../bot/handlers/recent.handler.js) | Handles admin-only `/recent` using existing `ResourceModel.findPage({ sort: 'newest', page: 1, limit: 5 })`. |
+| [`bot/bot.js`](../../bot/bot.js) | Registers `/start`, `/stats`, `/recent`, and `bot.catch(...)`, and starts Long Polling at most once while skipping startup when `NODE_ENV === 'test'`. |
+| [`app.js`](../../app.js) | Calls `startTelegramBot()` inside `if (require.main === module)` after `app.listen(...)` and calls `stopTelegramBot()` on `SIGTERM`. |
+| [`controllers/apiController.js`](../../controllers/apiController.js) | Triggers `await notifyResourceCreated(created)` after `ResourceModel.create(...)` in `createResource`, wrapped so notification failures never undo or fail HTTP `201`. |
 
 ### Notification Workflow (`POST /api/resources`)
 
@@ -99,7 +99,7 @@ SSR uses **`node-telegram-bot-api` v2.5.0** with Long Polling via `bot.startPoll
 
 ## 5. Environment Configuration & Secret Protection
 
-Placeholders added to [`.env.example`](../.env.example):
+Placeholders added to [`.env.example`](../../.env.example):
 
 ```env
 # Telegram Bot Configuration
@@ -116,7 +116,7 @@ Verified Git safety:
 
 ## 6. Automated Test Cases & Actual Results
 
-Added [`tests/integration/week14Telegram.test.js`](../tests/integration/week14Telegram.test.js) and global `node-telegram-bot-api` v2 mocking in [`tests/setup/test-setup.js`](../tests/setup/test-setup.js).
+Added [`tests/integration/week14Telegram.test.js`](../../tests/integration/week14Telegram.test.js) and global `node-telegram-bot-api` v2 mocking in [`tests/setup/test-setup.js`](../../tests/setup/test-setup.js).
 
 ### Test Cases Covered (9 tests in `week14Telegram.test.js`)
 1. Bot does **not** start polling when `app.js` is imported by tests.
@@ -144,37 +144,37 @@ Added [`tests/integration/week14Telegram.test.js`](../tests/integration/week14Te
 
 Before final submission, perform these live checks using your real `.env` credentials and insert genuine screenshots below:
 
-- [ ] Set real `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in local `.env` (do **not** commit `.env`).
-- [ ] Start SSR (`npm start`) and verify console shows `Telegram bot started with Long Polling.`
-- [ ] Send `/start` to your bot in Telegram and capture screenshot.
+- [x] Set real `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in local `.env` (do **not** commit `.env`).
+- [x] Start SSR (`npm start`) and verify console shows `Telegram bot started with Long Polling.`
+- [x] Send `/start` to your bot in Telegram and capture screenshot.
 - [ ] Send `/stats` from your authorized admin chat and verify counts match your PostgreSQL catalogue.
 - [ ] Send `/recent` from your authorized admin chat and verify the 5 newest resources match `/manage`.
 - [ ] Send `/stats` and `/recent` from a second (unauthorized) Telegram account/chat and confirm access is denied without revealing catalogue data.
-- [ ] Create a new resource via `/manage` (`POST /api/resources`) and verify the automatic notification arrives in your admin chat with ID, title, subject, difficulty, type, and URL.
+- [x] Create a new resource via `/manage` (`POST /api/resources`) and verify the automatic notification arrives in your admin chat with ID, title, subject, difficulty, type, and URL.
 - [ ] *(Optional negative test)* Temporarily set an invalid token or disconnect network while creating a resource and confirm `/manage` still succeeds with HTTP `201` while the server logs a redacted error safely.
 
-### Screenshot Placeholders
+### Live Telegram Evidence
+
+#### `/start` Command & Automatic Resource Creation Notification (`./screenshots/week14-telegram-live.jpg`)
+
+![Live Telegram Bot /start Command and Resource Creation Notification](./screenshots/week14-telegram-live.jpg)
+
+*Explanation:* Real Telegram chat screenshot showing the bot's `/start` command menu (`/start`, `/stats`, `/recent`) and automatic `New SSR Learning Resource Created` alerts delivered after creating `ID: 33` (*Full Stack Open*, Web Development, Intermediate, Course, `https://fullstackopen.com/en/`).
+
+### Remaining Optional Screenshot Placeholders
 
 1. **Bot Startup & Long Polling Console Output**  
    `<!-- Insert screenshot here: e.g. ![Telegram Polling Startup](./screenshots/week14-bot-startup.png) -->`  
    *Caption:* Terminal showing `SSR is running at http://localhost:3000` and `Telegram bot started with Long Polling.`
 
-2. **`/start` Command Response**  
-   `<!-- Insert screenshot here: e.g. ![Telegram /start Command](./screenshots/week14-start-command.png) -->`  
-   *Caption:* Bot reply showing available commands (`/start`, `/stats`, `/recent`) and instructions.
-
-3. **`/stats` Command (Authorized Admin)**  
+2. **`/stats` Command (Authorized Admin)**
    `<!-- Insert screenshot here: e.g. ![Telegram /stats Command](./screenshots/week14-stats-admin.png) -->`  
    *Caption:* Live catalogue statistics returned by `ResourceModel.getStats()`.
 
-4. **`/recent` Command (Authorized Admin)**  
+3. **`/recent` Command (Authorized Admin)**
    `<!-- Insert screenshot here: e.g. ![Telegram /recent Command](./screenshots/week14-recent-admin.png) -->`  
    *Caption:* 5 most recently added SSR resources returned by `ResourceModel.findPage()`.
 
-5. **Unauthorized Access Rejection (`/stats` & `/recent`)**  
+4. **Unauthorized Access Rejection (`/stats` & `/recent`)**
    `<!-- Insert screenshot here: e.g. ![Telegram Unauthorized Rejection](./screenshots/week14-unauthorized.png) -->`  
    *Caption:* Rejection message shown to a non-admin Telegram chat ID.
-
-6. **Automatic Resource Creation Notification (`POST /api/resources`)**  
-   `<!-- Insert screenshot here: e.g. ![Telegram Resource Created Notification](./screenshots/week14-resource-notification.png) -->`  
-   *Caption:* Notification received immediately after creating a learning resource through SSR `/manage`.

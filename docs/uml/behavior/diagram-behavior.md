@@ -2,7 +2,7 @@
 
 This document models the runtime workflows, actor interactions, asynchronous job lifecycles, and security defense controls of the **Smart Student Resource Recommender (SSR)** based directly on its Node.js/Express 5, EJS, PostgreSQL, Google Gemini (`@google/genai`), and Vitest/Supertest implementation.
 
-> **Entry Point Note:** SSR runs from [`app.js`](../../app.js) (`"main": "app.js"` in [`package.json`](../../package.json)); there is no separate `server.js` entry file.
+> **Entry Point Note:** SSR runs from [`app.js`](../../../app.js) (`"main": "app.js"` in [`package.json`](../../../package.json)); there is no separate `server.js` entry file.
 
 ---
 
@@ -88,7 +88,7 @@ flowchart LR
 
 ### 2.2.1 AI Search and Resource Recommendation Workflow
 
-**Purpose:** Shows the dual-mode decision flow inside [`apiController.getPersonalizedRecommendations`](../../controllers/apiController.js#L680-L748) (`POST /api/recommendations`), handling either a natural-language `query` via [`resourceDiscovery.service.js`](../../services/resourceDiscovery.service.js) or browser search `history` via [`recommendationService.js`](../../utils/recommendationService.js).
+**Purpose:** Shows the dual-mode decision flow inside [`apiController.getPersonalizedRecommendations`](../../../controllers/apiController.js#L680-L748) (`POST /api/recommendations`), handling either a natural-language `query` via [`resourceDiscovery.service.js`](../../../services/resourceDiscovery.service.js) or browser search `history` via [`recommendationService.js`](../../../utils/recommendationService.js).
 
 ```mermaid
 flowchart TD
@@ -126,7 +126,7 @@ flowchart TD
 
 ### 2.2.2 User (Administrator) Authentication Workflow
 
-**Purpose:** Models administrator authentication in [`routes/authRoutes.js`](../../routes/authRoutes.js), [`middlewares/auth.js`](../../middlewares/auth.js), [`middlewares/csrf.js`](../../middlewares/csrf.js), and [`controllers/authController.js`](../../controllers/authController.js), including rate limiting, CSRF verification, `bcryptjs` password checking, and session regeneration.
+**Purpose:** Models administrator authentication in [`routes/authRoutes.js`](../../../routes/authRoutes.js), [`middlewares/auth.js`](../../../middlewares/auth.js), [`middlewares/csrf.js`](../../../middlewares/csrf.js), and [`controllers/authController.js`](../../../controllers/authController.js), including rate limiting, CSRF verification, `bcryptjs` password checking, and session regeneration.
 
 ```mermaid
 flowchart TD
@@ -151,7 +151,7 @@ flowchart TD
 
 ### 2.2.3 Admin Resource Management & Optional AI Approval Workflow
 
-**Purpose:** Models creating or updating a catalogue resource from `/manage` (`public/js/manage.js`) through [`apiController.createResource`](../../controllers/apiController.js#L353-L386) / `updateResource`, showing optional single-resource AI analysis (`POST /api/resources/analyze`) and strict server-side payload validation before PostgreSQL persistence.
+**Purpose:** Models creating or updating a catalogue resource from `/manage` (`public/js/manage.js`) through [`apiController.createResource`](../../../controllers/apiController.js#L353-L386) / `updateResource`, showing optional single-resource AI analysis (`POST /api/resources/analyze`) and strict server-side payload validation before PostgreSQL persistence.
 
 ```mermaid
 flowchart TD
@@ -376,7 +376,7 @@ sequenceDiagram
 
 ### 2.4.1 AI Resource Assessment Job & Queue Control Lifecycle
 
-**Purpose:** Models the persistent state machine stored in PostgreSQL tables `resource_assessment_jobs` (`status` check constraint: `'pending'`, `'processing'`, `'completed'`, `'failed'`, `'cancelled'`) and `assessment_queue_control` (`paused`, `stop_reason`), driven by [`models/assessmentJobModel.js`](../../models/assessmentJobModel.js) and [`services/assessmentWorker.service.js`](../../services/assessmentWorker.service.js).
+**Purpose:** Models the persistent state machine stored in PostgreSQL tables `resource_assessment_jobs` (`status` check constraint: `'pending'`, `'processing'`, `'completed'`, `'failed'`, `'cancelled'`) and `assessment_queue_control` (`paused`, `stop_reason`), driven by [`models/assessmentJobModel.js`](../../../models/assessmentJobModel.js) and [`services/assessmentWorker.service.js`](../../../services/assessmentWorker.service.js).
 
 ```mermaid
 stateDiagram-v2

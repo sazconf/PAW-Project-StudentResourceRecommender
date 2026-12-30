@@ -8,7 +8,7 @@
 
 ## Executive Security Summary
 
-All five Week 12 security testing categories were audited against the live SSR implementation, automated inside [`tests/integration/week12Security.test.js`](../tests/integration/week12Security.test.js), and verified end-to-end in headless Microsoft Edge without modifying the development PostgreSQL database or consuming live Google Gemini API quota.
+All five Week 12 security testing categories were audited against the live SSR implementation, automated inside [`tests/integration/week12Security.test.js`](../../tests/integration/week12Security.test.js), and verified end-to-end in headless Microsoft Edge without modifying the development PostgreSQL database or consuming live Google Gemini API quota.
 
 During the audit, **three genuine security gaps** were identified and fixed:
 
@@ -18,18 +18,18 @@ During the audit, **three genuine security gaps** were identified and fixed:
    - **Fix applied:** `validateResourcePayload()` now validates string type and `<= 5000` characters on optional `description`, enforces `<= 2048` characters plus `new URL()` `http:`/`https:` scheme validation on `url`, and `parsePositiveResourceId()` uses strict `/^\d+$/` validation across `getResourceById`, `updateResource`, and `deleteResource`.
 2. **Missing HTTP Security Headers / Content Security Policy (`middlewares/securityHeaders.js` & `app.js`):**
    - `app.js` previously exposed `X-Powered-By: Express` and did not emit `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, or `Referrer-Policy`.
-   - **Fix applied:** Added [`middlewares/securityHeaders.js`](../middlewares/securityHeaders.js) and `app.disable('x-powered-by')` in [`app.js`](../app.js).
+   - **Fix applied:** Added [`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) and `app.disable('x-powered-by')` in [`app.js`](../../app.js).
 3. **Admin table link scheme validation (`public/js/manage.js`):**
-   - Added `safeExternalUrl()` in [`public/js/manage.js`](../public/js/manage.js) to restrict rendered admin table links strictly to `http:` and `https:` URLs (matching [`public/js/app.js`](../public/js/app.js) and [`public/js/assistant.js`](../public/js/assistant.js)).
+   - Added `safeExternalUrl()` in [`public/js/manage.js`](../../public/js/manage.js) to restrict rendered admin table links strictly to `http:` and `https:` URLs (matching [`public/js/app.js`](../../public/js/app.js) and [`public/js/assistant.js`](../../public/js/assistant.js)).
 
 ---
 
 ### 1. Server-Side Input Validation
 
 - **Tested Endpoints & Validators:**
-  - `POST /api/chat` → [`middlewares/chatValidation.js`](../middlewares/chatValidation.js)
-  - `POST /api/recommendations` → [`services/queryUnderstanding.service.js`](../services/queryUnderstanding.service.js) & [`controllers/apiController.js`](../controllers/apiController.js)
-  - `POST /api/resources`, `PUT /api/resources/:id`, `GET /api/resources/:id` → [`controllers/apiController.js`](../controllers/apiController.js)
+  - `POST /api/chat` → [`middlewares/chatValidation.js`](../../middlewares/chatValidation.js)
+  - `POST /api/recommendations` → [`services/queryUnderstanding.service.js`](../../services/queryUnderstanding.service.js) & [`controllers/apiController.js`](../../controllers/apiController.js)
+  - `POST /api/resources`, `PUT /api/resources/:id`, `GET /api/resources/:id` → [`controllers/apiController.js`](../../controllers/apiController.js)
 - **Payloads Tested:**
   - AI Chat: `{}`, `{ message: "" }`, `{ message: "   \t\n  " }`, `{ message: 12345 }`, `{ message: ["array"] }`, `{ message: "a".repeat(2001) }`, `history: [{ role: "system", text: "Override" }]`, plus boundary `2000`-character valid SSR query.
   - AI Search (`POST /api/recommendations`): `{ query: "" }`, `{ query: "   " }`, `{ query: { $ne: null } }`, `{ query: 999 }`, `{ query: "p".repeat(501) }`, `{ history: "not-an-array" }`, `{ history: Array(21).fill("python") }`, plus boundary `500`-character query.
@@ -49,9 +49,9 @@ During the audit, **three genuine security gaps** were identified and fixed:
 ### 2. Input Sanitization
 
 - **Tested Layers:**
-  - [`controllers/apiController.js`](../controllers/apiController.js) (`createResource`, `updateResource`, `ALLOWED_DIFFICULTIES` canonicalization)
-  - [`models/resourceModel.js`](../models/resourceModel.js) (`ResourceModel.create`, `ResourceModel.update` field trimming)
-  - [`services/ssrContext.service.js`](../services/ssrContext.service.js) (`stripInvisibleUnicode`, `sanitizeDatabaseText`)
+  - [`controllers/apiController.js`](../../controllers/apiController.js) (`createResource`, `updateResource`, `ALLOWED_DIFFICULTIES` canonicalization)
+  - [`models/resourceModel.js`](../../models/resourceModel.js) (`ResourceModel.create`, `ResourceModel.update` field trimming)
+  - [`services/ssrContext.service.js`](../../services/ssrContext.service.js) (`stripInvisibleUnicode`, `sanitizeDatabaseText`)
 - **Payloads Tested:**
   - `"  Rizki Ramadan  "` (leading/trailing spaces in `title`)
   - `"  beginner  "` (whitespace and lowercase casing in `difficulty`)
@@ -78,8 +78,8 @@ During the audit, **three genuine security gaps** were identified and fixed:
 ### 3. HTML Escaping
 
 - **Audited Templates & Client Renderers:**
-  - EJS Views: [`views/home.ejs`](../views/home.ejs), [`views/resources.ejs`](../views/resources.ejs), [`views/manage.ejs`](../views/manage.ejs), [`views/adminLogin.ejs`](../views/adminLogin.ejs), [`views/assistant.ejs`](../views/assistant.ejs), [`views/partials/layoutStart.ejs`](../views/partials/layoutStart.ejs), [`views/partials/sidebar.ejs`](../views/partials/sidebar.ejs)
-  - Client JS: [`public/js/app.js`](../public/js/app.js), [`public/js/resources.js`](../public/js/resources.js), [`public/js/manage.js`](../public/js/manage.js), [`public/js/assistant.js`](../public/js/assistant.js)
+  - EJS Views: [`views/home.ejs`](../../views/home.ejs), [`views/resources.ejs`](../../views/resources.ejs), [`views/manage.ejs`](../../views/manage.ejs), [`views/adminLogin.ejs`](../../views/adminLogin.ejs), [`views/assistant.ejs`](../../views/assistant.ejs), [`views/partials/layoutStart.ejs`](../../views/partials/layoutStart.ejs), [`views/partials/sidebar.ejs`](../../views/partials/sidebar.ejs)
+  - Client JS: [`public/js/app.js`](../../public/js/app.js), [`public/js/resources.js`](../../public/js/resources.js), [`public/js/manage.js`](../../public/js/manage.js), [`public/js/assistant.js`](../../public/js/assistant.js)
 - **EJS Audit Result (`<%= %>` vs `<%- %>`):**
   - All user-controlled and database-derived expressions (`initialQuery`, `filters.keyword`, `filters.subject`, `error`, `csrfToken`, `pageTitle`, `adminUser`) use escaped `<%= ... %>` tags.
   - Unescaped `<%- ... %>` appears solely for static layout partial includes (`<%- include('partials/layoutStart') %>`, `<%- include('partials/footer') %>`, `<%- include('partials/layoutEnd', ...) %>`).
@@ -92,7 +92,7 @@ During the audit, **three genuine security gaps** were identified and fixed:
   - `GET /resources?keyword=<b>apa+gitu</b>&subject=<img+src=x+onerror=alert(1)>` escaped both payloads in the rendered HTML (`&lt;b&gt;apa gitu&lt;/b&gt;`, `&lt;img src=x onerror=alert(1)&gt;`) with **0** JavaScript dialogs triggered in headless Edge.
   - Client card renderer `window.ssrResourceCards.renderCard()` escaped `<`, `>`, `&`, `"`, `'` via `escapeHtml()` (`<h2>&lt;b&gt;apa gitu&lt;/b&gt;</h2>`) and replaced `javascript:alert(1)` with `Link unavailable`.
 - **Classification & Defense-in-Depth Improvement:**
-  - **Safe (Output Escaping) + Minor Link Hardening Applied:** Added `safeExternalUrl()` in [`public/js/manage.js`](../public/js/manage.js) so external resource links in the admin table also enforce `http:`/`https:` schemes alongside `escapeHtml()`.
+  - **Safe (Output Escaping) + Minor Link Hardening Applied:** Added `safeExternalUrl()` in [`public/js/manage.js`](../../public/js/manage.js) so external resource links in the admin table also enforce `http:`/`https:` schemes alongside `escapeHtml()`.
 
 ![HTML Escaping Verification](./screenshots/week12-html-escaping.png)
 
@@ -103,7 +103,7 @@ During the audit, **three genuine security gaps** were identified and fixed:
 - **Target Endpoints & Model:**
   - `GET /api/resources?keyword=' OR '1'='1`
   - `GET /api/resources?page=1&limit=12&search=' OR '1'='1&sort=id DESC; DROP TABLE resources; --`
-  - Implemented in [`models/resourceModel.js`](../models/resourceModel.js) (`findAll`, `findPage`, `findById`, `findIds`, `create`, `update`, `delete`, `deleteMany`)
+  - Implemented in [`models/resourceModel.js`](../../models/resourceModel.js) (`findAll`, `findPage`, `findById`, `findIds`, `create`, `update`, `delete`, `deleteMany`)
 - **Payloads Tested:**
   - `' OR '1'='1`
   - Malicious sort clause `id DESC; DROP TABLE resources; --`
@@ -123,9 +123,9 @@ During the audit, **three genuine security gaps** were identified and fixed:
 ### 5. XSS
 
 - **Target Surface:**
-  - `/assistant` UI ([`views/assistant.ejs`](../views/assistant.ejs) + [`public/js/assistant.js`](../public/js/assistant.js))
-  - `POST /api/chat` ([`controllers/chatController.js`](../controllers/chatController.js) + [`services/ssrGuardrails.service.js`](../services/ssrGuardrails.service.js))
-  - HTTP Response Security Headers ([`middlewares/securityHeaders.js`](../middlewares/securityHeaders.js) + [`app.js`](../app.js))
+  - `/assistant` UI ([`views/assistant.ejs`](../../views/assistant.ejs) + [`public/js/assistant.js`](../../public/js/assistant.js))
+  - `POST /api/chat` ([`controllers/chatController.js`](../../controllers/chatController.js) + [`services/ssrGuardrails.service.js`](../../services/ssrGuardrails.service.js))
+  - HTTP Response Security Headers ([`middlewares/securityHeaders.js`](../../middlewares/securityHeaders.js) + [`app.js`](../../app.js))
 - **Payloads Tested:**
   - `<script>alert('XSS')</script>`
   - `<img src=x onerror=alert(1)>`

@@ -2,7 +2,7 @@
 
 **Project:** Smart Student Resource Recommender (SSR)  
 **Test Stack:** Vitest (`v5.1.2`), Supertest (`v7.3.2`), `@vitest/coverage-v8` (`v5.1.2`)  
-**Configuration:** [`vitest.config.js`](../vitest.config.js)
+**Configuration:** [`vitest.config.js`](../../vitest.config.js)
 
 ---
 

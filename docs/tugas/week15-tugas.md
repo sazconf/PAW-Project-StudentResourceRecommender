@@ -9,6 +9,11 @@
 ## 1. Identitas Project dan Deskripsi Aplikasi
 
 - **Nama Aplikasi:** Smart Student Resource Recommender (SSR)
+- **Anggota Kelompok & NIM:**
+  - MD Sazzad Hossain Sohag (`20240140253`)
+  - Mohammed Mansoor Abdullah Ab (`20240140145`)
+  - Nimra Tariq (`20240140146`)
+  - Muhammad Ilyas (`20240140147`)
 - **Deskripsi Singkat:** Aplikasi web berbasis **Node.js, Express 5, EJS, PostgreSQL, Google Gemini (`@google/genai`), dan Telegram Bot API (`node-telegram-bot-api` v2.5.0)** untuk membantu mahasiswa menemukan, memfilter, dan mengeksplorasi sumber belajar terkurasi melalui AI Search, katalog terpaginasi, asisten studi berbasis konteks database, panel administrasi CRUD/import/export, antrean penilaian AI, serta notifikasi Telegram.
 - **Fungsi Utama:**
   - Pencarian sumber belajar bahasa alami (`POST /api/recommendations`) & penjelajahan katalog terpaginasi (`/resources`, `GET /api/resources`).
@@ -110,15 +115,20 @@ Pengujian dilakukan baik secara otomatis melalui **Vitest + Supertest** ([`tests
 
 ## 5. Link Video End-to-End Testing
 
-> **Status:** Perlu dilengkapi secara manual oleh mahasiswa (screen recording aplikasi asli).
+- **Tautan Video E2E:** [SSR demo](https://www.youtube.com/watch?v=RO4mP455rUc) (`https://www.youtube.com/watch?v=RO4mP455rUc`)
 
-- **Tautan Video E2E:** `[Isi tautan YouTube / Google Drive video screen recording E2E Testing]`
-- **Checklist Adegan yang Disarankan untuk Direkam:**
-  1. Menjalankan `npm start` dan membuka `http://localhost:3000/`.
-  2. Mencoba AI Search & Browse All Resources (`/resources`).
-  3. Membuka `/assistant`, menguji 1 skenario **berhasil** (pertanyaan SQL/Python) dan 1 skenario **gagal/validasi ditolak** (pesan kosong atau *out-of-context*).
-  4. Login ke `/manage` dan memperagakan tambah/edit resource (beserta validasi ditolak saat input kosong).
-  5. Membuka `/health`, `/ready`, dan `/api/metrics`.
+| Timestamp | Adegan yang Ditunjukkan |
+| :---: | :--- |
+| `00:00` | Launch the project using npm |
+| `00:23` | Search with AI |
+| `00:44` | Test Filtering |
+| `00:58` | AI Chatbot guardrail testing *(skenario gagal/ditolak)* |
+| `01:13` | AI Chatbot testing *(skenario berhasil)* |
+| `01:44` | Admin Login |
+| `01:52` | Add Resource validation test with blank fields *(skenario gagal)* |
+| `01:58` | Add resource with invalid link *(skenario gagal)* |
+| `02:18` | Add resource with all valid data *(skenario berhasil)* |
+| `02:34` | Health check |
 
 ---
 
