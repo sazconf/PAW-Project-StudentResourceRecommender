@@ -4,6 +4,16 @@ A web application built with **Node.js, Express 5, EJS, PostgreSQL, and Google G
 
 ---
 
+## Final Project Deliverables (Group 6)
+
+| Deliverable | Files / Location |
+|---|---|
+| **1. UML Diagrams (`2` files)** | Behavioral: [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md)<br>Structural: [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md) |
+| **2. Source Code & SQL Schema** | Entry point: [`app.js`](./app.js) · Schema: [`database/schema.sql`](./database/schema.sql) · Seed: [`database/seed.sql`](./database/seed.sql) · Migrations: `database/migrations/` |
+| **3. Project Report (Laporan Project)** | PDF: [`docs/tugas/Project_Closure_Report_SSR.pdf`](./docs/tugas/Project_Closure_Report_SSR.pdf)<br>Markdown: [`docs/tugas/project-closure-report.md`](./docs/tugas/project-closure-report.md) |
+
+---
+
 ## Architecture & Technology Stack
 
 SSR follows a layered **Express MVC + Service + Data Access Model** architecture in CommonJS (`app.js` entry point; no separate `server.js`):
@@ -55,10 +65,10 @@ Week 9 expanded SSR across four collaborative developer tracks plus resource dis
 ### Week 11 — Unit Testing, Integration Testing & Code Coverage
 - Introduced **Vitest (`v5.1.2`)**, **Supertest (`v7.3.2`)**, and **`@vitest/coverage-v8`** via [`vitest.config.js`](./vitest.config.js) (`tests/setup/test-setup.js`, `tests/setup/helpers.js`, `tests/fixtures/resources.fixture.js`), isolating automated suites with a cached `@google/genai` mock and a `beforeEach` PostgreSQL safety spy that blocks unmocked `db.pool.query` / `db.pool.connect` calls.
 - Organized `10` unit test suites (`tests/unit/`, `65` tests) and `4` initial HTTP integration suites (`tests/integration/`, `18` tests) — establishing the Week 11 baseline of **`14` test files / `83` passing tests** and V8 coverage of `82.87%` statements (`1805/2178`), `74.82%` branches (`1427/1907`), `89.85%` functions (`301/335`), and `84.17%` lines (`1724/2048`).
-- Documented baseline results and screenshots in [`tugas/week11-tugas.md`](./tugas/week11-tugas.md).
+- Documented baseline results and screenshots in [`docs/tugas/week11-tugas.md`](./docs/tugas/week11-tugas.md).
 
 ### Week 12 — Application Security Testing, Protections & UML Documentation
-- Conducted security testing and remediation across five required areas ([`tugas/week12-tugas.md`](./tugas/week12-tugas.md)) backed by `14` automated Supertest security tests in [`tests/integration/week12Security.test.js`](./tests/integration/week12Security.test.js) and headless Edge DOM verification:
+- Conducted security testing and remediation across five required areas ([`docs/tugas/week12-tugas.md`](./docs/tugas/week12-tugas.md)) backed by `14` automated Supertest security tests in [`tests/integration/week12Security.test.js`](./tests/integration/week12Security.test.js) and headless Edge DOM verification:
   - Added [`middlewares/securityHeaders.js`](./middlewares/securityHeaders.js) and disabled `X-Powered-By` in `app.js`.
   - Hardened `validateResourcePayload()` (string type and `<= 5000` char limit on `description`, `<= 2048` char and `new URL()` `http:`/`https:` scheme check on `url`) and replaced permissive `parseInt` ID parsing with strict regex-based `parsePositiveResourceId()` (`/^\d+$/`) in `controllers/apiController.js`.
   - Added `safeExternalUrl()` protocol enforcement in `public/js/manage.js` for rendered admin table links.
@@ -277,7 +287,7 @@ There are `23` standalone test files under `tests/legacy/`: `22` mapped to `npm 
 | **Week 13 — Generative AI Evaluation** | [`docs/tugas/week13-tugas.md`](./docs/tugas/week13-tugas.md) | Normal/ambiguous/out-of-context inputs, error handling (`503`/`502`), latency, consistency & token usage |
 | **Week 14 — Telegram Bot Integration** | [`docs/tugas/week14-tugas.md`](./docs/tugas/week14-tugas.md) | Long Polling v2 setup, `/start`, `/stats`, `/recent`, auth & resource creation notifications |
 | **Week 15 — Review, Refactor, E2E & Performance** | [`docs/tugas/week15-tugas.md`](./docs/tugas/week15-tugas.md) | Code review, 2 refactorings, E2E checks, load test table, log analysis & JSDoc summary |
-| **Week 16 — Project Closure Report (UCP CPMK53)** | [`docs/tugas/project-closure-report.md`](./docs/tugas/project-closure-report.md) | Full semester Design/Implement/Evaluate summary, ERD, API contract, P11–P15 recap, Lampiran A & E2E video |
+| **Week 16 — Project Closure Report (UCP CPMK53)** | [`docs/tugas/project-closure-report.md`](./docs/tugas/project-closure-report.md) · [`PDF`](./docs/tugas/Project_Closure_Report_SSR.pdf) | Full semester Design/Implement/Evaluate summary (PRD v1.1), ERD, API contract, P11–P15 recap, Lampiran A & E2E video |
 | **Behavioral UML Diagrams** | [`docs/uml/behavior/diagram-behavior.md`](./docs/uml/behavior/diagram-behavior.md) | Use Case, Activity, Sequence, and State Machine Mermaid diagrams (`2.1`–`2.4`) |
 | **Structural UML Diagrams** | [`docs/uml/structural/diagram-structural.md`](./docs/uml/structural/diagram-structural.md) | Class/Module, Object, Component, Deployment (`1.1`–`1.4`), plus Appendix Package diagram |
 | **Resource Discovery Benchmark** | [`evaluation/RESOURCE_DISCOVERY_EVALUATION.md`](./evaluation/RESOURCE_DISCOVERY_EVALUATION.md) | 13-query offline ranking evaluation methodology & metrics |
@@ -411,7 +421,8 @@ tests/
     week15E2eMonitoring.test.js            Week 15 E2E journeys, /health, /ready, /api/metrics & X-Request-Id tests
 
 docs/
-  tugas/                                   Weekly reports (week11-tugas.md through week15-tugas.md) & screenshots/
+  tugas/                                   week11-tugas.md–week15-tugas.md, project-closure-report.md,
+                                           Project_Closure_Report_SSR.pdf & screenshots/
   uml/
     behavior/diagram-behavior.md           Behavioral UML Mermaid diagrams (2.1 Use Case to 2.4 State Machine)
     structural/diagram-structural.md       Structural UML Mermaid diagrams (1.1 Class to 1.4 Deployment + Appendix)

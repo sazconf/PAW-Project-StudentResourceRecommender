@@ -10,8 +10,8 @@
 | :--- | :--- |
 | **Nama proyek / aplikasi** | Smart Student Resource Recommender (SSR) |
 | **Nama & NIM** | 1. MD Sazzad Hossain Sohag — `20240140253`<br>2. Mohammed Mansoor Abdullah Ab — `20240140145`<br>3. Nimra Tariq — `20240140146`<br>4. Muhammad Ilyas — `20240140147` |
-| **Versi PRD baseline** | `[Isi versi PRD baseline kelompok, mis. v1.0 / v1.1]` |
-| **Link repository (tag/commit rilis)** | https://github.com/sazconf/PAW-Project-StudentResourceRecommender (branch `main`, rilis akhir Week 15 commit `dd30bea` + dokumentasi final Week 16) |
+| **Versi PRD baseline** | `v1.1` |
+| **Link repository (tag/commit rilis)** | https://github.com/sazconf/PAW-Project-StudentResourceRecommender (branch `main`, rilis kode Week 15 commit `dd30bea` + laporan final Week 16) |
 | **Link aplikasi ter-deploy (jika ada)** | Tidak di-deploy ke server publik (dijalankan secara lokal di `http://localhost:3000`) |
 
 ---
@@ -20,11 +20,60 @@
 
 ### 1.1 PRD Baseline
 
-> `[TEMPEL PRD BASELINE ASLI KELOMPOK (BAGIAN 1–8: problem statement sampai asumsi) APA ADANYA DI SINI. Pastikan seluruh ID US-xx, F-xx, dan M-xx sama persis dengan dokumen PRD awal.]`
+**Versi Dokumen: PRD Baseline v1.1 — Smart Student Resource Recommender (SSR)**
+
+#### 1. Problem Statement
+Mahasiswa kesulitan menemukan sumber belajar yang relevan, terkurasi, dan sesuai tingkat kesulitan (Beginner, Intermediate, Advanced) karena materi tersebar di berbagai platform eksternal. Di sisi lain, pengelola katalog (admin) membutuhkan alat terpusat untuk menambah, memvalidasi, menganalisis, dan memantau koleksi sumber belajar tanpa mengorbankan keamanan maupun kualitas data.
+
+#### 2. Target Pengguna & Persona
+- **Mahasiswa (Pengguna Publik):** Mencari materi belajar berdasarkan mata kuliah, tingkat kesulitan, atau pertanyaan bahasa alami, serta berkonsultasi dengan asisten AI.
+- **Administrator (Pengelola Katalog):** Login ke panel admin untuk mengelola resource (CRUD, bulk delete, import/export backup), menjalankan analisis metadata AI, dan memantau sistem melalui web maupun bot Telegram.
+
+#### 3. Tujuan & Metrik Keberhasilan (M-xx)
+- **M-01 (Aksesibilitas & Pencarian):** Mahasiswa dapat menemukan resource relevan melalui filter katalog maupun pencarian bahasa alami dengan respons API yang cepat dan terstruktur.
+- **M-02 (Relevansi & Guardrail AI):** Asisten AI menjawab secara akurat berdasarkan katalog database serta menolak input di luar domain dan upaya prompt injection (skor evaluasi relevansi tinggi).
+- **M-03 (Keamanan & Integritas Data):** Seluruh endpoint mutasi admin terlindungi autentikasi sesi dan token CSRF, serta input tervalidasi guna mencegah SQL injection dan XSS.
+- **M-04 (Reliabilitas & Keterpeliharaan):** Aplikasi lulus pengujian otomatis (unit, integrasi, keamanan, E2E) tanpa error 5xx pada pengujian beban serta memiliki dokumentasi lengkap.
+
+#### 4. User Stories (US-xx)
+- **US-01:** Sebagai mahasiswa, saya ingin menjelajahi dan memfilter katalog sumber belajar berdasarkan subjek, tingkat kesulitan, kata kunci, dan urutan secara terpaginasi.
+- **US-02:** Sebagai mahasiswa, saya ingin mengetik kebutuhan belajar dalam bahasa alami agar sistem merekomendasikan resource paling relevan dari katalog.
+- **US-03:** Sebagai mahasiswa, saya ingin bertanya kepada AI Study Assistant untuk mendapat panduan resource yang sesuai konteks katalog SSR.
+- **US-04:** Sebagai admin, saya ingin login dengan aman untuk mengakses panel manajemen katalog yang dilindungi sesi dan CSRF.
+- **US-05:** Sebagai admin, saya ingin menambah, mengubah, menghapus (termasuk bulk delete), serta mengimpor/mengekspor data resource dalam format CSV/XLSX.
+- **US-06:** Sebagai admin, saya ingin memanfaatkan analisis metadata AI secara tunggal maupun melalui antrean latar belakang agar pengayaan data tidak memblokir antarmuka.
+- **US-07:** Sebagai admin, saya ingin menerima notifikasi Telegram saat resource baru ditambahkan, mengecek statistik dan resource terbaru via bot, serta memantau kesehatan dan performa server.
+
+#### 5. Daftar Fitur Utama (F-xx)
+- **F-01 — Penjelajahan & Filter Katalog Terpaginasi (Must):** Halaman katalog, filter multi-kriteria, sorting allowlist, dan detail resource.
+- **F-02 — AI Natural-Language Search & Rekomendasi (Must):** Parsing intent pencarian bahasa alami dengan fallback deterministik.
+- **F-03 — AI Study Assistant dengan Guardrail Ketat (Must):** Antarmuka chat AI berbasis data katalog dengan pembatasan domain & anti prompt-injection.
+- **F-04 — Autentikasi Admin, Sesi & CSRF (Must):** Login bcrypt, regenerasi sesi, rate limiting, dan synchronizer-token CSRF.
+- **F-05 — Manajemen Resource Admin (Must):** CRUD lengkap, validasi terpusat, dan bulk delete terkonfirmasi.
+- **F-06 — Analisis AI Tunggal, Import CSV/XLSX & Backup XLSX (Should):** Pengayaan metadata AI, pratinjau/konfirmasi impor, dan backup Excel.
+- **F-07 — Antrean Penilaian AI Latar Belakang (Should):** Pemrosesan job asinkron dengan kontrol jeda, retry, dan pembatalan.
+- **F-08 — Integrasi Bot Telegram & Notifikasi (Should):** Long Polling untuk perintah `/start`, `/stats`, `/recent` (admin), dan notifikasi create resource.
+- **F-09 — Keamanan Aplikasi & Header HTTP (Must):** Parameterized SQL, EJS escaping, sanitasi URL, dan baseline CSP.
+- **F-10 — Monitoring Performa, Structured Logging & Load Test (Should):** Endpoint `/health`, `/ready`, `/api/metrics`, `X-Request-Id`, dan script uji beban.
+
+#### 6. Kebutuhan Non-Fungsional (NFR)
+- **Keamanan:** Password admin di-hash dengan bcrypt, kredensial disimpan di environment variable (`.env`), query SQL terparameter, output HTML di-escape, dan header keamanan HTTP diterapkan.
+- **Kinerja & Observabilitas:** Server menyediakan log JSON terstruktur per request, melacak durasi p50/p95/p99, dan mampu melayani beban konkuren dasar tanpa error 5xx.
+- **Keandalan:** Kegagalan layanan eksternal (Gemini API atau Telegram Bot) tidak membuat server crash dan ditangani dengan kode status serta pesan yang informatif tanpa membocorkan data sensitif.
+
+#### 7. Batasan Ruang Lingkup (Out of Scope)
+- Tidak mencakup sistem registrasi/akun multi-peran untuk mahasiswa (hanya autentikasi administrator).
+- Tidak menyimpan harga, durasi kursus, rating pengguna, sertifikat, maupun fitur transaksi/pembayaran.
+- Tidak mencakup deployment produksi publik maupun penggunaan webhook Telegram berbasis HTTPS domain kustom.
+
+#### 8. Asumsi & Ketergantungan
+- Aplikasi dijalankan pada lingkungan Node.js dengan database PostgreSQL aktif dan skema yang telah diinisialisasi.
+- Fitur AI generatif bergantung pada ketersediaan Google Gemini API dan kuota kunci `GEMINI_API_KEY`.
+- Fitur bot Telegram bergantung pada konektivitas Long Polling, `TELEGRAM_BOT_TOKEN`, dan `TELEGRAM_CHAT_ID` yang valid.
 
 ### 1.2 Perubahan dari Baseline
 
-> *Catatan: Daftar berikut merangkum evolusi fitur nyata yang tercatat pada riwayat pengembangan repositori (Weeks 7–15). Selaraskan kolom "Bagian PRD yang berubah" dengan nomor ID asli pada PRD di bagian 1.1.*
+Daftar berikut merangkum perubahan dan pengembangan fitur dari PRD baseline v1.1 selama siklus praktikum (Weeks 7–15).
 
 | ID CR | Bagian PRD yang berubah | Perubahan | Alasan |
 | :---: | :--- | :--- | :--- |
@@ -437,7 +486,7 @@ async function getReadiness(request, response) {
 | Item | Isi |
 | :--- | :--- |
 | **Link video** | [SSR demo](https://www.youtube.com/watch?v=RO4mP455rUc) (`https://www.youtube.com/watch?v=RO4mP455rUc`) |
-| **Durasi** | ~`02:34+` *(konfirmasi durasi akhir di YouTube saat menyalin ke PDF)* |
+| **Durasi** | `02:52` (2 menit 52 detik) |
 
 | Timestamp | Yang ditunjukkan | ID Fitur |
 | :---: | :--- | :---: |
